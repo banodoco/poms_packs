@@ -40,3 +40,5 @@ Read [native integration](references/native-integration.md) before the first use
 4. Review the settled and transitional frames, sound, small-screen readability and export. Only claim saved edits, admission or render results when the actual host confirms them.
 
 For a chat reply that reveals agent capabilities without leaving the conversation, use [Agent reply reveal](references/agent-reply-reveal.md) (authoring recipe for Living Composition).
+
+For offline cross-engine choreography and nested replies, read [Scene boundaries and hierarchical authoring](references/scene-boundaries.md). Resolve actual object geometry, binding and clocks from the outgoing engine before choosing the incoming destinations. Do not reconstruct a previous timeline as artwork.

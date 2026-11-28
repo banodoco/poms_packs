@@ -1,16 +1,17 @@
 import {framePlan} from './engine';
 import type {Compiled, Placement, Accent, Pose} from './types';
 import type {Settings} from '../timeline/model';
+import {compositionSnapshot,objectAt} from '../scene/model';
 /** Author-time bridge: the outgoing image must be fully visible, with the
  * same stable id, asset slot and managed binding. No runtime host state. */
 export function handoffToTimeline(source:Compiled,timeline:Settings,ids:string[]):Settings{
  if(!ids.length||new Set(ids).size!==ids.length)throw Error('Invalid handoff ids');
- const frame=framePlan(source,source.frames-1);
+ const frame=framePlan(source,source.frames-1),snapshot=compositionSnapshot(source,source.frames-1);
  const clips=timeline.clips.map(c=>{
   if(!ids.includes(c.id))return c;
   const layers=frame.layers.filter(l=>l.id===c.id);
   if(layers.length!==1||c.kind!=='image'||c.initiallyDocked||c.entryRect||!c.asset)throw Error(`Invalid handoff clip ${c.id}`);
-  const l=layers[0],b=l.box,asset=c.asset;
+  const l=layers[0],b=objectAt(snapshot,c.id).box,asset=c.asset;
   if(l.content.kind!=='image'||l.content.asset!==asset||l.content.fit==='cover'||source.input.mediaBindings?.[asset]!==timeline.mediaBindings?.[asset]||!source.input.mediaBindings?.[asset])throw Error(`Handoff media mismatch ${c.id}`);
   if(b.x<0||b.y<0||b.x+b.width>source.width||b.y+b.height>source.height||l.reveal.revealed.reduce((n,r)=>n+r.width*r.height,0)!==b.width*b.height)throw Error(`Incomplete handoff image ${c.id}`);
   return {...c,entryRect:{x:b.x/source.width,y:b.y/source.height,width:b.width/source.width,height:b.height/source.height}};
