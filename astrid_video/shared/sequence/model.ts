@@ -1,3 +1,4 @@
+import {clamp01 as clamp,ease as smooth,mix as lerp,interpolateBounds as mixRect} from '../scene/primitives';
 /** Optional continuous editorial island. Coordinates are in viewport widths/heights. */
 import {compileMink,minkFrame,CELL,SPRITES,type Cue,type Point,type PerformerSettings} from '../mink/model';
 import {resolveStyle,type ColorSettings} from '../style';
@@ -12,12 +13,8 @@ export type CameraPose={at:number;center?:Point;target?:string;zoom?:number;mode
 export type Sequence=ColorSettings&MediaSettings&{world:{width:number;height:number};panels:Panel[];camera:CameraPose[];actor?:Actor};
 const own=(o:object,k:string)=>Object.prototype.hasOwnProperty.call(o,k);
 const num=(v:unknown,a:number,b:number,n:string)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<a||v>b)throw Error(`Invalid ${n}`);return v;};
-const clamp=(x:number)=>Math.max(0,Math.min(1,x));
-const smooth=(x:number)=>{const p=clamp(x);return p*p*(3-2*p)};
-const lerp=(a:number,b:number,u:number)=>a+(b-a)*u;
 const key=(x:string)=>{if(typeof x!=='string'||! /^[A-Za-z0-9_-]{1,64}$/.test(x))throw Error('Invalid sequence id');return x;};
 function rect(r:Rect){return{x:num(r.x,-16,16,'x'),y:num(r.y,-16,16,'y'),width:num(r.width,.02,16,'width'),height:num(r.height,.02,16,'height')};}
-function mixRect(a:Rect,b:Rect,u:number){return{x:lerp(a.x,b.x,u),y:lerp(a.y,b.y,u),width:lerp(a.width,b.width,u),height:lerp(a.height,b.height,u)};}
 function panelRect(p:Panel,t:number):Rect{let previous:Pose={...p.rect,at:0};for(const q of p.poses??[]){if(t<q.at)return mixRect(previous,q,smooth((t-previous.at)/(q.at-previous.at)));previous=q;}return rect(previous);}
 export function compileSequence(input:Sequence,width:number,height:number,fps:number,frames:number){
  num(width,240,8192,'width');num(height,240,8192,'height');num(fps,1,240,'fps');num(frames,1,360000,'frames');if(!Number.isInteger(frames))throw Error('Frames must be integer');const seconds=frames/fps,ww=num(input.world.width,1,12,'world width'),wh=num(input.world.height,1,12,'world height');

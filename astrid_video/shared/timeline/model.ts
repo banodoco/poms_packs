@@ -1,3 +1,4 @@
+import {mix as lerp,interpolateBounds} from '../scene/primitives';
 import {Tissue,swarm,ease,clamp01,type Bounds,type Cell} from '../organism';
 import {resolveStyle,type ColorSettings} from '../style';
 import type {MediaSettings} from '../media';
@@ -12,8 +13,7 @@ const num=(v:unknown,label:string,lo:number,hi:number)=>{if(typeof v!=='number'|
 const id=(v:unknown,label:string)=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,64}$/.test(v))throw Error(`Invalid ${label}`);return v;};
 const label=(v:unknown,k:string)=>{if(typeof v!=='string'||!v.trim()||v.length>100)throw Error(`Invalid ${k}`);return v;};
 const rect=(x:number,y:number,width:number,height:number):Bounds=>({x:Math.round(x),y:Math.round(y),width:Math.max(1,Math.round(width)),height:Math.max(1,Math.round(height))});
-const lerp=(a:number,b:number,p:number)=>a+(b-a)*p;
-const between=(a:Bounds,b:Bounds,p:number)=>rect(lerp(a.x,b.x,p),lerp(a.y,b.y,p),lerp(a.width,b.width,p),lerp(a.height,b.height,p));
+const between=(a:Bounds,b:Bounds,p:number)=>interpolateBounds(a,b,p,true);
 const color=(value:unknown,fallback:string)=>typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value)?value:fallback;
 function fit(area:Bounds,aspect:number):Bounds{const w=Math.min(area.width,area.height*aspect),h=w/aspect;return rect(area.x+(area.width-w)/2,area.y+(area.height-h)/2,w,h);}
 export function formatTime(t:number){const hundredths=Math.max(0,Math.floor(t*100+1e-6));return `${String(Math.floor(hundredths/6000)).padStart(2,'0')}:${String(Math.floor(hundredths/100)%60).padStart(2,'0')}.${String(hundredths%100).padStart(2,'0')}`;}

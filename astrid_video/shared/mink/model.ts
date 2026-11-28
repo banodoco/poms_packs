@@ -1,3 +1,4 @@
+import {mix} from '../scene/primitives';
 import {ease,clamp01,type Bounds} from '../organism';
 export type SpriteName='run'|'idle'|'wave'|'settle';
 export const SPRITES:Record<SpriteName,{frames:number;frameMs:number;loop:boolean}>={run:{frames:11,frameMs:70,loop:true},idle:{frames:1,frameMs:1000,loop:true},wave:{frames:10,frameMs:100,loop:true},settle:{frames:3,frameMs:90,loop:false}};
@@ -7,7 +8,7 @@ export type Cue={at:number;action:SpriteName|'jump'|'peek'|'hide';to?:string|Poi
 export type PerformerSettings={start?:Point;size?:number;rate?:number;anchors?:Record<string,Point>;cues:Cue[]};
 const finite=(v:unknown,lo:number,hi:number,n:string)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<lo||v>hi)throw Error(`Invalid ${n}`);return v;};
 const point=(p:Point)=>{if(!p||typeof p!=='object')throw Error('Missing mink anchor');return{x:finite(p.x,-.5,1.5,'x'),y:finite(p.y,-.5,1.5,'y')}};
-const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+
 export function compileMink(input:PerformerSettings,frames:number,fps:number){
  finite(frames,1,360000,'frames');finite(fps,1,240,'fps');if(!Array.isArray(input.cues)||!input.cues.length||input.cues.length>64)throw Error('Use 1–64 mink cues');
  let previous=point(input.start??{x:-.08,y:.84}),end=0,size=finite(input.size??.16,.03,.65,'size'),facing:'left'|'right'='right';

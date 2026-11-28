@@ -1,15 +1,13 @@
 /** A small living pixel vocabulary. Every cell is on one canvas grid; all motion
  * is a pure function of frame, seed, contact geometry and the current task. */
-export type Bounds={x:number;y:number;width:number;height:number};
+import {ease,clamp01,type Bounds,type Point} from "./scene/primitives";
+export {ease,clamp01,type Bounds,type Point};
 export type Tone='body'|'shadow'|'light';
 export type Cell={x:number;y:number;width:number;height:number;tone:Tone};
-export type Point={x:number;y:number};
-export const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
 export const hash=(a:number,b:number,c:number)=>{
   let n=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1442695041);
   n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296;
 };
-export const ease=(p:number)=>{p=clamp01(p);return p*p*(3-2*p);};
 /** A tile map merges overlapping organic forms without accidental opacity stacking. */
 export class Tissue {
   private cells=new Map<string,Cell>();

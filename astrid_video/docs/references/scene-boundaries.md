@@ -1,13 +1,33 @@
-# Scene boundaries and hierarchical authoring (offline candidate)
+# Shared scene foundation — v0.21 (offline qualified scope)
 
-Author destinations, not animations. Keep a named object through a change of representation; do not redraw an outgoing timeline or treat its assets as new arrivals. `shared/scene/model.ts` is the renderer-neutral boundary: snapshot a compiled timeline, timeline activity, living composition, continuous sequence, or structured graph; resolve actual canvas-pixel bounds, ID, kind, binding, source frame, visibility and parent where available. Refuse ambiguous IDs, missing or clipped objects, incompatible canvases, and media/clock mismatches. The original composition-to-timeline image handoff uses the same resolved-object contract while preserving its existing guards. The inverse handoff is proven in the offline preview, not in native Astrid admission.
+Author destinations, not animations. Every object has a stable identity, media binding, canvas bounds, visibility and source clock. Preserve that identity when a clip becomes a card or a card becomes a clip. Do not reconstruct the previous scene as artwork or carry a screenshot of it.
 
-`validateHandoff` + `handoffFrame` schedule individual object travel over one shared frame clock. The destination geometry comes from the real destination frame. A label-to-card change is explicit and names its target media; new inputs are declared as entrances, not attributed to the previous scene. In the offline adapter `preview/render_scene.py`, the author provides actual endpoint renders and clean renderer-produced chrome, and the adapter carries the endpoint skins between the model's resolved boxes. This preserves the actual clip-strip appearance at departure; it does not attempt live video decoding through a transfer. A future native adapter must consume the same contract and managed media, not render screenshots into the runtime.
+## Layer boundaries
 
-For a nested composition use `Graph`, `Node`, `Link` and `graphFrame`: child rectangles are relative to their parent container, nodes have independent visibility, content cues and optional timed destination rectangles, links resolve endpoints from live geometry, and `graphAnchor` supplies a normalized anchor for the existing Mink/sequence model. `graphSnapshot` exposes nodes through the same object contract. This is a structured offline authoring route, not a new admitted effect. The existing Living Composition remains available for pixel-organism motion and its native element schema is unchanged. Prefer the existing domain engines where their semantics matter; do not build a second timeline engine.
+- `shared/scene/primitives.ts`: geometry, interpolation, easing, arrivals, parent-relative boxes and anchors. Existing Living Composition, Timeline, Activity, Continuous Sequence and Mink use these same math primitives.
+- `shared/scene/objects.ts`: the resolved object and snapshot contract, lookup and anchors. No domain dependencies.
+- `shared/scene/adapters.ts`: domain-specific projection of existing frame plans into the object contract, including structured graphs. Keep timeline and camera semantics in their respective domains.
+- `shared/scene/graph.ts`: hierarchy, child positions and visibility/content cues, and relationships resolving from live boxes. `extensions/scene-recipes.ts` authors an agent reply using these ordinary nodes. Living Composition and the hierarchy compiler share the resolved contract and math, but their authored schemas and native renderers are still distinct.
+- `shared/scene/handoff.ts`: validated identity and media-clock transitions. `shared/scene/boundary.ts` resolves authored endpoints and returns domain rendering plans plus shared transitions. The old `model.ts` is only a compatibility export.
 
-`extensions/scene-recipes.ts` supplies `replyGraph`: question, agent identity, icon, model, answer, and capability list are parameters. The graph draws a single container with stable independent header/body children, timed thinking, and a live capability loop. Use the resolved icon anchor as the Mink's start position, not a hand-entered screen coordinate. The master authoring skill should choose this route for offline editorial proofs; native qualification remains separate.
+## Author an offline project
 
-## Reproduction and tests
+Choose the domain with the right semantics. For a workflow explanation use an agent activity with a timeline, then a living composition with routed links. Keep IDs and media bindings the same. A scene manifest declares each authored spec, dependency, frame range and final cut. Declare an `entry` on the destination, naming the outgoing scene and existing IDs:
 
-Compile with `tsc --target es2020 --module commonjs --strict --rootDir astrid_video --outDir preview astrid_video/extensions/scene-recipes.ts astrid_video/shared/composition/handoff.ts`. Run `node preview/test-scene.cjs` and `node preview/test-handoff.cjs`. `preview/scene-author.cjs` exposes snapshot, reply, graph and handoff actions. Minkhole v16 uses this exact boundary on the real expanded rough timeline (three pictures and one draft-voice strip), a new sound input, and the existing workflow-routing composition. Its original result-to-timeline recipe remains unchanged. This is a deliberately bounded first implementation: general activity-card export, live nested media clocks, clipping/occlusion in arbitrarily overlapping graphs, native rendering and full host admission remain unproven.
+```json
+{"from":"rough-timeline","frames":25,"objects":[{"id":"shot-a","start":0,"end":22}],"enter":["new-task"]}
+```
+
+This occupies the first 25 frames of the destination scene, not additional narration time. Use the existing final frame of the source and frame 24 of the destination. The shared compiler derives the exact source and destination positions. `clock: "advance"` is explicit and requires equal video identity/binding and matching absolute source-frame endpoints, separated by exactly `frames - 1`; default is a held source clock. `label-to-card` is an explicit representation change naming the target asset. The current live surface adapter handles composition cards and timeline strips, including a fully expanded activity timeline. It rejects unsupported surface/identity/clock combinations rather than inventing geometry. Arbitrary z-order/clipping and live moving background layers during transitions are not qualified.
+
+`preview/render_scene.py` paints the objects from each domain renderer independently using real media and source clocks; the two domain chrome backgrounds fade. No endpoint-frame crops, manually drawn chrome, or screenshot plates. A small synthetic moving-media test proves actual changing video pixels through this path. The existing composition-to-timeline entry recipe remains intact.
+
+`preview/render_project.py` is the common offline entry point. The project contains source assets, ordinary scene specifications, a `production.json` manifest, and a sound mix. Declare `recipe: "agent-reply"` with copy, capability list, and timing parameters; the runner resolves the nested graph. Declare `actorAnchorFrom` and a dependency to use its icon anchor. Declare `publishAsset` or `publishLastFrame` when a downstream scene consumes rendered material; `dependsOn` controls render order. The runner renders every scene, assembles boundaries, validates frame counts and writes a render receipt. A project should not implement its own frame renderer, crop handoffs or splice code.
+
+Run from a project checkout:
+
+```sh
+python pack/preview/render_project.py specs/production.json --root .
+```
+
+The reusable pack provides the authoring helpers and preview engines; marketing owns narrative, media, timings and chosen destinations. The native Astrid element descriptors have not been extended for the graph/boundary authoring format. Do not equate offline proof with admission, managed-host playback, or native export.

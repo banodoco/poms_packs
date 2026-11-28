@@ -35,7 +35,7 @@ def shorten(d,text,face,limit):
  if d.textlength(text,font=face)<=limit:return text
  while text and d.textlength(text+'…',font=face)>limit:text=text[:-1]
  return text+'…' if text else ''
-def draw_block(im,b):
+def block_image(b):
  x,y,bw,bh=(b['box'][v] for v in ('x','y','width','height'));p=b['p'];strip=p>.8;placed=p==1
  card=Image.new('RGB',(bw,bh),b['color']);d=ImageDraw.Draw(card);dp=max(0,min(1,(p-.78)/.22));dock=dp*dp*(3-2*dp);thumb=bw+(min(bw*.4,bh*1.65)-bw)*dock;thumb=max(1,round(thumb));ih=max(1,round(bh-20*k*(1-dock)*(min(1,p*4) if b.get('entry') else 1)))
  if b['kind']!='label':card.paste(source_image(b['asset'],b['kind'],b['sourceFrame'],thumb,ih,'contain'),(0,0))
@@ -43,7 +43,9 @@ def draw_block(im,b):
  title=shorten(d,b['label'],face,bw-start-4*k)
  if title and (not b.get('entry') or p>=.25):d.text((start,max(0,baseline)),title,font=face,fill='#25241F')
  d.rectangle((0,0,bw-1,bh-1),outline=s['accent'] if b['active'] else (s['frameColor'] if b.get('entry') and p==0 else s['border']),width=2 if b['active'] else 1)
- im.paste(card,(x,y))
+ return card
+def draw_block(im,b):
+ im.paste(block_image(b),(b['box']['x'],b['box']['y']))
 def draw(f,visible_ids=None):
  im=Image.new('RGB',(w,h),s['background']);d=ImageDraw.Draw(im);margin=c['margin'];titleY=c['titleY'];sysfont=ft(11,'mono');small=ft(14);titlefont=font(min(35*k,w*.065),'serif')
  d.text((margin,titleY),c['eyebrow'],font=sysfont,fill=s['accentText']);d.text((margin,titleY+19*k),c['title'],font=titlefont,fill=s['foreground']);v=f"{f['assembled']} / {len(c['clips'])} placed" if c['mode']=='assemble' and not f['playing'] else f"{timecode(f['timelineTime'])} / {timecode(c['duration'])}";d.text((w-margin-d.textlength(v,font=sysfont),titleY+22*k),v,font=sysfont,fill=s['muted'])

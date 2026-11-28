@@ -13,3 +13,7 @@ Use when the audience needs to understand how direction becomes creative output.
 4. Review text dwell time, readable output size, matched event/output IDs, same timeline geometry and playback clock, failure/approval states, and the moment the terminal recedes. Keep actual speech, audio and real result review outside the illustrative effect. Use [reviewing Astrid videos](../reviewing-astrid-videos/SKILL.md). The effect is an authored replay, not a live agent execution. Native placement and real managed-media resolution still require the supported host path.
 
 When later feedback changes a previously depicted edit, keep unchanged clips on their original tracks with `initiallyDocked` and use the timeline's bounded `revision` for the actual selected replacement/move/trim. Preserve the original source identity, and supply only a matching rendered review player. Where the later result is not yet produced, label the scene an illustration and leave an evidence slot. Do not author a second frame renderer to depict the edit.
+
+## Cross-scene continuity
+
+For offline editorial projects, use the [shared scene foundation](../../references/scene-boundaries.md) to keep identities, media clocks and anchors across domain changes. Author a manifest entry transfer rather than implementing project-level motion, screenshot extraction or a custom renderer.

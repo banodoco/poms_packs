@@ -1,3 +1,4 @@
+import type {ObjectState} from '../scene/objects';
 import type {Bounds, Cell, Point, Tissue} from '../organism';
 import type {ColorSettings, resolveStyle} from '../style';
 import type {Reveal, Direction, CrawlStyle} from '../deck/motion';
@@ -14,7 +15,7 @@ export type LayoutFn=(ctx:LayoutContext)=>Rect[];
 export type Cargo={id:string;media:string;content:Item;rect:Rect;seed:number;since:number;key:string;order:number};
 export type ResolvedPose={at:number;start:number;name:string;items:Cargo[];behaviour:string;motion:Required<Motion>;transition:string;index:number};
 export type Compiled={input:Composition;fps:number;width:number;height:number;frames:number;poses:ResolvedPose[];accents:(Accent&{start:number;end:number})[];warnings:string[]};
-export type Layer={id:string;key:string;content:Item;box:Bounds;sourceFrame:number;reveal:Reveal;front:Cell[];z:number};
+export type Layer=Pick<ObjectState,'id'|'box'|'sourceFrame'>&{key:string;content:Item;reveal:Reveal;front:Cell[];z:number};
 export type FramePlan={frame:number;layers:Layer[];back:Cell[];overlay:Cell[];palette:ReturnType<typeof resolveStyle>;tile:number};
 export type BehaviourContext={tissue:Tissue;box:Bounds;root:Point;frame:number;fps:number;seed:number;idSeed:number;effort:number;strength:number;movement:Point;growth:number;flow:number;spread:number};
 export type Behaviour={draw:(c:BehaviourContext)=>void;root?:boolean};

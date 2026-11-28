@@ -6,8 +6,8 @@ import {BEHAVIOURS} from '../../extensions/behaviours';
 import {ACCENTS} from '../../extensions/accents';
 import {pixels} from './compile';
 import type {Cargo,Compiled,FramePlan,Layer,Motion,ResolvedPose,Rect} from './types';
-const mix=(a:number,b:number,p:number)=>a+(b-a)*p;
-const lerp=(a:Bounds,b:Bounds,p:number):Bounds=>({x:Math.round(mix(a.x,b.x,p)),y:Math.round(mix(a.y,b.y,p)),width:Math.max(1,Math.round(mix(a.width,b.width,p))),height:Math.max(1,Math.round(mix(a.height,b.height,p)))});
+import {mix,interpolateBounds} from '../scene/primitives';
+const lerp=(a:Bounds,b:Bounds,p:number)=>interpolateBounds(a,b,p,true);
 const outside=(b:Bounds,dir:Required<Motion>['direction'],w:number,h:number,exit=false):Bounds=>{
  const pad=Math.round(Math.min(w,h)*.04),d=exit?({'left-to-right':'right-to-left','right-to-left':'left-to-right','top-to-bottom':'bottom-to-top','bottom-to-top':'top-to-bottom'} as const)[dir]:dir;
  return {...b,x:d==='left-to-right'?-b.width-pad:d==='right-to-left'?w+pad:b.x,y:d==='top-to-bottom'?-b.height-pad:d==='bottom-to-top'?h+pad:b.y};

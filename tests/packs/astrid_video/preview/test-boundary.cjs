@@ -1,0 +1,9 @@
+const assert=require('node:assert/strict');const {compileBoundary}=require('./shared/scene/boundary.js');
+const rect={x:.1,y:.15,width:.4,height:.3},fps=24,w=768,h=432,n=12;
+const comp=(x)=>({version:1,items:{shot:{kind:'video',asset:'motion',sourceStart:x,sourceEnd:x+3}},mediaBindings:{motion:'managed-motion'},restJitter:0,behaviour:'none',poses:[{at:0,layout:'custom',items:[{id:'shot',rect}],transition:'cut'}]});
+const tl={timelineDuration:3,tracks:[{id:'p',label:'Picture'}],clips:[{id:'shot',track:'p',at:0,duration:3,kind:'video',asset:'motion',label:'Shot',initiallyDocked:true}],mediaBindings:{motion:'managed-motion'},organismIntensity:0};
+// Timeline play at frame zero has the same source clock as composition frame zero;
+// an advance uses the target's actual frame 11 rather than inventing a clock.
+const b={width:w,height:h,fps,frames:n,from:{source:{engine:'timeline',mode:'play',params:tl},frames:72,frame:0},to:{source:{engine:'composition',params:comp(0)},frames:72,frame:n-1},objects:[{id:'shot',start:0,end:n-1,clock:'advance'}],enter:[]};
+const c=compileBoundary(b);assert.deepEqual(c.frames.map(f=>f.objects[0].sourceFrame),Array.from({length:n},(_,i)=>i));assert.deepEqual(c.frames[0].objects[0].box,c.handoff.source.objects[0].box);assert.deepEqual(c.frames.at(-1).objects[0].box,c.handoff.target.objects[0].box);assert.equal(c.source.kind,'timeline');assert.equal(c.target.kind,'composition');assert.throws(()=>compileBoundary({...b,objects:[{...b.objects[0],clock:'hold'}]}),/mismatch/);assert.throws(()=>compileBoundary({...b,to:{...b.to,frame:n-2}}),/mismatch/);assert.throws(()=>compileBoundary({...b,objects:[{...b.objects[0],clock:'bad'}]}),/clock/);
+if(process.argv[2]==='--fixture')console.log(JSON.stringify(b));else console.log('PASS: advancing source clock, exact native geometry, independently paintable surfaces and fail-closed mismatch guards.');

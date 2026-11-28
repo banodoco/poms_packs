@@ -1,3 +1,4 @@
+import {mix} from '../scene/primitives';
 import {ease,clamp01,type Bounds} from '../organism';
 import {compileTimeline,timelineFrame,type Settings} from '../timeline/model';
 import {compileMink,minkFrame,type PerformerSettings} from '../mink/model';
@@ -10,7 +11,7 @@ const finite=(v:unknown,a:number,b:number,n:string)=>{if(typeof v!=='number'||!N
 const validText=(v:unknown,n:string,max=300)=>{if(typeof v!=='string'||!v.trim()||v.length>max)throw Error(`Invalid ${n}`);return v;};
 const key=(v:unknown)=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,64}$/.test(v))throw Error('Invalid activity id');return v;};
 const rect=(x:number,y:number,width:number,height:number):Bounds=>({x,y,width,height});
-const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
+
 export function compileActivity(input:ActivitySettings,width:number,height:number,fps:number,frames:number){
  const seconds=frames/fps;finite(width,480,8192,'width');finite(height,360,8192,'height');finite(fps,1,240,'fps');finite(frames,1,360000,'frames');validText(input.request,'request',240);
  if(!Array.isArray(input.events)||!input.events.length||input.events.length>20)throw Error('Use 1–20 activity events');if(!input.output||!['cards','timeline'].includes(input.output.kind))throw Error('Choose output cards or timeline');

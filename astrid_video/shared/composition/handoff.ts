@@ -1,7 +1,8 @@
 import {framePlan} from './engine';
 import type {Compiled, Placement, Accent, Pose} from './types';
 import type {Settings} from '../timeline/model';
-import {compositionSnapshot,objectAt} from '../scene/model';
+import {compositionSnapshot} from '../scene/adapters';
+import {objectAt} from '../scene/objects';
 /** Author-time bridge: the outgoing image must be fully visible, with the
  * same stable id, asset slot and managed binding. No runtime host state. */
 export function handoffToTimeline(source:Compiled,timeline:Settings,ids:string[]):Settings{

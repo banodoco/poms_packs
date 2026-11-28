@@ -1,7 +1,7 @@
 schema_version: 3
 id: astrid_video
 name: Astrid Video
-version: 0.20.0
+version: 0.21.0
 status: active
 domain: media
 stability: experimental
@@ -134,6 +134,24 @@ rendering:
     - kind: asset
       path: rendering/elements/effects/continuous-sequence/assets/settle.png
 resources:
+- kind: shared
+  path: shared/scene/primitives.ts
+- kind: shared
+  path: shared/scene/objects.ts
+- kind: shared
+  path: shared/scene/adapters.ts
+- kind: shared
+  path: shared/scene/graph.ts
+- kind: shared
+  path: shared/scene/handoff.ts
+- kind: shared
+  path: shared/scene/model.ts
+- kind: shared
+  path: shared/scene/boundary.ts
+- kind: shared
+  path: extensions/scene-recipes.ts
+- kind: reference
+  path: docs/references/scene-boundaries.md
 - kind: shared
   path: extensions/reply-reveal.ts
 - kind: reference
