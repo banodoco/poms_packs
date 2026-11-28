@@ -36,6 +36,8 @@ Estimate (unmeasured engineering effort, assuming compatible checkout): full-she
 
 ## Implementation checkpoint
 
+The [Astrid Video browser capture launcher](../../shared/browser-demo/README.md) owns local archive loading, the browser adapter, frame capture and MP4 encoding. It uses the App-owned mount entry and accepts the Marketing showcase as a set of fixtures.
+
 App candidate: [mountAstridDemo](https://github.com/banodoco/astrid-app/tree/c77d21a2f1a2098747a54a6b6a97f52ba3fb08a8/src/app/demo). Reuses AppFrame, AppMainContent, project controls, TimelineEditorShellCore, native player, data lanes, native TourSpotlight, and the browser in-memory provider. Adds local project documents and SHA256 content-addressed objects; passes existing document/profile ports through the embed assembly. Raw fixture transcripts are normalized into the existing validated timeline bundle, not written to the transient cache owned by the project transcript refresh lifecycle. No normal App routing or production extension gates changed.
 
 Marketing candidate: [first imported demonstration](https://github.com/banodoco/astrid-marketing/tree/b6ddea3c5e1c63a52be97417577f2894dc1626fd/projects/astrid-extension-showcase/importable). Uses actual bundled Lantern Valley media and native transcript/Three.js contributions. The other modules are illustrative and explicitly marked. The workflow first qualifies all eleven destinations, source-frame and identity evidence, and absence of Runtime requests, then attempts the full film. The working branches are not promoted or a native export claim. See [qualification run](https://github.com/banodoco/astrid-marketing/actions/runs/46179364911).

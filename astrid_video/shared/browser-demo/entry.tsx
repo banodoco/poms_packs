@@ -1,0 +1,149 @@
+import {mountAstridDemo, type DemoFocus} from '@/app/demo/index.tsx';
+import {ASTRID_EDITOR_EXTENSIONS} from '@astrid/packs/rendering/editor/catalog';
+import type {DataKindSourceItem} from '@astrid/editor-sdk';
+import type {DemoBrowserEffects, DemoDefinition} from './demo-types.ts';
+
+const definitions = import.meta.glob<{default: DemoDefinition}>('./demos/*/definition.ts', {eager: true});
+const effectsModules = import.meta.glob<DemoBrowserEffects>('./demos/*/effects.tsx', {eager: true});
+const options = new URLSearchParams(window.location.search);
+const requestedDemo = options.get('demo');
+const stagedDefinitions = Object.keys(definitions);
+const definitionPath = requestedDemo === null && stagedDefinitions.length === 1
+  ? stagedDefinitions[0]
+  : `./demos/${requestedDemo}/definition.ts`;
+const demo = definitions[definitionPath]?.default;
+if (!demo || (requestedDemo !== null && demo.id !== requestedDemo)) {
+  throw Error(`Demo not available: ${requestedDemo ?? 'no staged selection'}`);
+}
+const effects = effectsModules[definitionPath.replace(/definition\.ts$/, 'effects.tsx')];
+const {workspace, panels} = demo;
+const sourceFile = workspace.seed.registry?.assets[demo.source.id]?.file;
+if (!sourceFile) throw Error(`Missing source file for asset ${demo.source.id}`);
+const source = new URL(sourceFile, document.baseURI).href;
+
+const nativeIds = demo.nativeExtensions ?? [];
+const nativeExtensions = ASTRID_EDITOR_EXTENSIONS.filter(extension => nativeIds.includes(String(extension.manifest.id)));
+if (nativeExtensions.length !== nativeIds.length) throw Error(`Missing native extensions for demo ${demo.id}`);
+const root = document.getElementById('root');
+if (!root) throw Error('Missing Astrid demo root');
+document.title = demo.title;
+const interactive = options.get('controls') === 'on';
+const host = mountAstridDemo(root, {
+  workspace,
+  extensions: [...nativeExtensions, ...(effects?.extensions ?? [])],
+  dark: options.get('theme') !== 'light',
+  chat: options.get('chat') === 'off' ? false : undefined,
+  chatToggle: interactive,
+  themeToggle: interactive,
+});
+
+const preview = '[data-testid="video-editor-preview-surface"]';
+const selectors = new Map([
+  ['player.media', `${preview} .__remotion-player`],
+  ['panel', '[data-testid="video-editor-right-panel-dock"][data-open="true"]'],
+  ['preview', preview],
+]);
+const lanes = demo.lanes ?? {};
+for (const [key, lane] of Object.entries(lanes)) {
+  selectors.set(`lane.${key}`, `[data-lane-kind="${CSS.escape(lane.kindId)}"]`);
+}
+
+function anchorSelector(key: string) {
+  const selector = selectors.get(key);
+  if (!selector) throw Error(`Unknown demo anchor: ${key}`);
+  return selector;
+}
+
+function controller() {
+  if (!host.controller) throw Error('Demo controller unavailable');
+  return host.controller;
+}
+
+function box(element: Element) {
+  const rect = element.getBoundingClientRect();
+  let x = Math.max(0, rect.left);
+  let y = Math.max(0, rect.top);
+  let right = Math.min(innerWidth, rect.right);
+  let bottom = Math.min(innerHeight, rect.bottom);
+  const scroller = element.closest('.timeline-canvas-edit-area');
+  if (scroller) {
+    const bounds = scroller.getBoundingClientRect();
+    x = Math.max(x, bounds.left);
+    y = Math.max(y, bounds.top);
+    right = Math.min(right, bounds.right);
+    bottom = Math.min(bottom, bounds.bottom);
+  }
+  return {x, y, width: right - x, height: bottom - y};
+}
+
+const identities = new WeakMap<Element, string>();
+let nextIdentity = 1;
+function identity(element: Element) {
+  let key = identities.get(element);
+  if (!key) {
+    key = String(nextIdentity++);
+    identities.set(element, key);
+  }
+  return key;
+}
+
+function decoded(frame: number) {
+  const markers = document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame="true"]`);
+  return Array.from(markers).find(marker => {
+    const media = marker.dataset.previewMediaSrc;
+    return marker.dataset.previewPresentedFrame === String(frame)
+      && media
+      && new URL(media, document.baseURI).href === source;
+  });
+}
+
+const appDemo = {
+  demoId: demo.id,
+  source,
+  anchorSelector,
+  ready: () => host.controller?.ready() === true,
+  view(view: DemoDefinition['views'][string]) {
+    const panel = panels[view.panel];
+    if (!panel) throw Error(`Unknown panel destination: ${view.panel}`);
+    let transcript = false;
+    const transientLanes: Record<string, readonly DataKindSourceItem[]> = {};
+    for (const key of view.lanes) {
+      const lane = lanes[key];
+      if (!lane) throw Error(`Unknown demo lane: ${key}`);
+      if (lane.transcript) transcript = true;
+      else if (lane.schemaRef && lane.items) transientLanes[lane.schemaRef] = lane.items;
+      else throw Error(`Missing transient fixture for lane: ${key}`);
+    }
+    controller().setView({panel, layout: view.layout, transcript, lanes: transientLanes});
+  },
+  seek: (seconds: number) => controller().seek(seconds),
+  currentTime: () => controller().currentTime(),
+  frameReady: (frame: number) => Boolean(decoded(frame)),
+  focus: (value: DemoFocus) => controller().focus(value),
+  paint(mode: string, actions: Record<string, number>, frame: number) {
+    if (effects?.paint) effects.paint(mode, actions, frame, decoded(frame));
+    else if (mode !== 'standard') throw Error(`Missing browser effect for preview: ${mode}`);
+  },
+  clear: () => effects?.clear?.(),
+  observe(focus: string, frame: number) {
+    const editor = document.querySelector('[data-video-editor-instance]');
+    const player = document.querySelector(anchorSelector('player.media'));
+    if (!editor || !player) throw Error('Missing native shell/player');
+    const anchors: Record<string, ReturnType<typeof box>> = {};
+    for (const key of ['player.media', ...(focus === 'none' ? [] : [focus])]) {
+      const element = Array.from(document.querySelectorAll(anchorSelector(key))).find(candidate => {
+        const bounds = box(candidate);
+        return bounds.width > 0 && bounds.height > 0;
+      });
+      if (!element) throw Error(`Missing visible native anchor: ${key}`);
+      anchors[key] = box(element);
+    }
+    const ready = Boolean(decoded(frame));
+    return {workspace: identity(editor), player: identity(player), ready, sourceFrame: ready ? frame : -1, anchors};
+  },
+  dispose() {
+    effects?.clear?.();
+    host.dispose();
+  },
+};
+Object.assign(window, {__astridImportableDemo: appDemo});
