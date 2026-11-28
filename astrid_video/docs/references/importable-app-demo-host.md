@@ -1,6 +1,6 @@
 # Importable full Astrid App demonstration host
 
-Status: original source investigation, followed by candidate implementation in App and Marketing; browser and full-film qualification remain required. Reviewed App main `cc1d48f016fde55ad6b0609c619d8a4bcec56823` and pack main `50ee9ddf84a3aeece80f62d07618cf368efcfe80`. Owner direction: do the same thing as the homepage, but for the whole application. Spoof data, not interface.
+The imported App host and first showcase passed local Chromium and full-film qualification on macOS. Start with the showcase launcher to serve, smoke-test or render locally. The source investigation below reviewed App main `cc1d48f016fde55ad6b0609c619d8a4bcec56823` and pack main `50ee9ddf84a3aeece80f62d07618cf368efcfe80`. The full demo follows the homepage's pattern of rendering genuine App components with fixture data. [Local showcase launcher and qualification](https://github.com/banodoco/astrid-marketing/tree/importable-extension-showcase/projects/astrid-extension-showcase/importable)
 
 ## Existing seams (reuse, do not create parallel systems)
 
