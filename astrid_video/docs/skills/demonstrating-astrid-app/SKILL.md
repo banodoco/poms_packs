@@ -1,0 +1,28 @@
+---
+name: demonstrating-astrid-app
+description: Direct cinematic demonstrations of the real Astrid application with fixture-backed creative tools, persistent views, semantic actions and moving focus. Native browser capture is a pending integration, not an installed effect.
+---
+
+# Demonstrating Astrid App
+
+**Spoof the data. Extend the tools. Never duplicate the interface.** Use the actual Astrid App code and build, with its original logo/icons, typography, colours, app frame, header, sidebar, toolbar, timeline, player, bottom controls, and dock. Do not copy these into an Astrid Video renderer or maintain independent app CSS. A marketing demo without its editorial heading and spotlight must be indistinguishable from the corresponding ordinary Astrid app view.
+
+Read [native app demo integration](../../references/app-demo-integration.md), [visual language](../../references/visual-language.md), [motion language](../../references/motion-language.md), and [shared scene foundation](../../references/scene-boundaries.md).
+
+## Author in five layers
+
+- **Workspace:** mount one real editor, project and timeline. Prepared media and simulated data are legitimate; identify synthetic analysis and outputs as fixtures. Keep the presentation frame clock separate from the source playhead.
+- **Module:** register genuine extension panels, typed data lanes and clip renderers wherever the SDK supports them. Where whole-player customization is not supported, use an explicitly demo-only host adapter. Keep actual preview chrome and player mounted. A module owns its local content and semantic anchors, not app layout.
+- **View:** describe a destination, visible modules and layout intent; never remount the workspace just to change a view.
+- **Beat:** choose a destination, heading, duration, transition, anchored focus and optional meaningful action. Use stable object identity, existing easing and a shared timeline for simultaneous actions.
+- **Capture:** seek to exact source frames, wait for real readiness, measure semantic DOM anchors, drive focus and motion from the presentation frame clock and capture the app. Feed browser scene footage to the existing editorial renderer, with explicit source identities and clocks.
+
+## First showcase
+
+Use the nine-example sequence from [Astrid Marketing](https://github.com/banodoco/astrid-marketing/tree/main/projects/astrid-extension-showcase). Three extension panels (transcript navigation, live Three.js controls, colour looks), three timeline views (transcription, musical beat map, motion analysis), three preview experiences (A/B wipe, variant wall, object tracking). Each has a half-second transition and 2.5-second hold. Introduce the whole editor and pull back to a combined workspace at the end. Headers are editorial, concise and outside the real application chrome. Use the onboarding tour's moving spotlight treatment, keep context visible, use sparse pixel accents only when they clarify a change.
+
+The prior standalone prototype is a choreography proof only. Its recreated UI was explicitly rejected for looking unlike Astrid. Do not use its shell, controls, fonts, styles, artificial camera guide, or rendered video as the final application demonstration. Preserve its beat sequence, director timing, semantic identities and capture/replay ideas; replace its host.
+
+## Evidence gate
+
+The real-app adapter and final capture have not been implemented or tested yet. Do not claim native pack admission, real analysis, extension availability or export from the prototype. Qualify the actual production components, SDK activation, stable player identity, synchronized media and lane positions, frame readiness, seek/replay, visible anchors, original app chrome and final encoded duration. Keep user-controlled onboarding and time-controlled marketing directors distinct; share the presentation/anchor primitives, not the onboarding state machine. This skill is authoring guidance, not a new native effect.

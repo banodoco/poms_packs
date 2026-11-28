@@ -290,3 +290,7 @@ resources:
   path: docs/references/example-continuous-sequence.json
 - kind: skill
   path: docs/skills/choreographing-continuous-sequences/SKILL.md
+- kind: skill
+  path: docs/skills/demonstrating-astrid-app/SKILL.md
+- kind: reference
+  path: docs/references/app-demo-integration.md

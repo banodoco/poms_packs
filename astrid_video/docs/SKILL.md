@@ -16,6 +16,7 @@ Use a skill waterfall: decide the creative job first, then choose a composition,
 - Directing a video or revising a sequence: [Directing Astrid videos](skills/directing-astrid-videos/SKILL.md).
 - Authoring timed destinations with existing layouts, behaviours and accents: [Choreographing Astrid compositions](skills/choreographing-astrid-compositions/SKILL.md).
 - Linking related beats through camera and performer continuity: [Choreographing continuous sequences](skills/choreographing-continuous-sequences/SKILL.md).
+- Directing real-application product demonstrations (native capture integration pending): [Demonstrating Astrid App](skills/demonstrating-astrid-app/SKILL.md).
 - Showing real agent activity and its evolving outputs: [Showing agent work](skills/showing-agent-work/SKILL.md).
 - Adding a purposeful mascot appearance: [Performing with Astrid’s mink](skills/performing-with-astrid-mink/SKILL.md).
 - A missing mascot gesture, after checking existing cues: [Creating mink animations](skills/creating-mink-animations/SKILL.md).

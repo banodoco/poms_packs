@@ -43,11 +43,11 @@ for name,d in pack['rendering'].items():
    assert spec.startswith('.'),(r,spec)
    candidates=[(src.parent/spec).resolve(),(src.parent/(spec+'.ts')).resolve(),(src.parent/(spec+'.tsx')).resolve()]
    assert any(c.is_relative_to(root.resolve()) and c.is_file() and str(c.relative_to(root.resolve())) in resources for c in candidates),(r,spec)
-assert len([r for r in pack['resources'] if r['kind']=='skill'])==8
+assert len([r for r in pack['resources'] if r['kind']=='skill'])==9
 for r in pack['resources']:
  if r['kind']=='skill':
   s=(root/r['path']).read_text();assert s.startswith('---\n');meta=yaml.safe_load(s.split('---',2)[1]);assert meta['name'] and meta['description']
 for d in pack['rendering'].values():
  e=yaml.safe_load((root/d['path']).read_text());assert e['defaults']['theme']=='day';assert 'background' not in e['defaults']
  jsonschema.validate({**e['defaults'],'theme':'night'},e['schema'])
-print('PASS: 10 effect descriptors, 8 supporting skills, defaults, theme settings, example parameters, resource paths and import closure.')
+print('PASS: 10 effect descriptors, 9 supporting skills, defaults, theme settings, example parameters, resource paths and import closure.')
