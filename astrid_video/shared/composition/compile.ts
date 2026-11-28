@@ -32,6 +32,7 @@ export function compile(input:Composition,fps:number,width:number,height:number,
  for(const [id,item] of Object.entries(input.items)){
   if(!id||!item||!['image','video','text'].includes(item.kind))throw Error(`Invalid item ${id}`);
   if(item.kind==='text'?!item.text?.trim():!item.asset?.trim())throw Error(`Missing content for ${id}`);
+  if(item.frame!==undefined&&typeof item.frame!=='boolean')throw Error(`Invalid frame setting for ${id}`);
   if(item.aspect!==undefined)finite(item.aspect,.2,5,`${id} aspect`);
   if(item.scale!==undefined)finite(item.scale,.2,1.5,`${id} scale`);
   if(item.kind==='video'&&(!Number.isFinite(item.sourceEnd)||!Number.isFinite(item.sourceStart??0)||(item.sourceStart??0)<0||item.sourceEnd!<=(item.sourceStart??0)))throw Error(`${id}: video needs explicit sourceEnd > sourceStart`);

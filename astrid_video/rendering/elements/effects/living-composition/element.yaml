@@ -30,7 +30,7 @@ metadata:
       transitionSpeed: 1.5
       restJitter: 0.2
       organismFlow: 1.5
-  sourceClosureSha256: sha256:ab1f8cb772d1709c318b9fb7537e1754e6e6d02d142c6d3bd70a840d5f31f2be
+  sourceClosureSha256: sha256:4fc27e448b42508a8fbb8165d40976057c916a69006809c0ed48bec6694009d9
 defaults:
   version: 1
   theme: day
@@ -90,6 +90,8 @@ schema:
             enum:
             - cover
             - contain
+          frame:
+            type: boolean
           sourceStart:
             type: number
             minimum: 0

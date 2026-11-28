@@ -4,7 +4,7 @@ import type {Reveal, Direction, CrawlStyle} from '../deck/motion';
 import type {MediaSettings} from '../media';
 export type Rect=Bounds; // normalized in authored input; pixel bounds in resolved frame plan
 export type Motion={transitionDuration?:number;transitionSpeed?:number;restJitter?:number;restSpeed?:number;organismFlow?:number;organismIntensity?:number;organismSpread?:number;organismPixelSize?:number;edgeReveal?:boolean;randomness?:number;pixelSize?:number;crawlStyle?:CrawlStyle;seed?:number;stagger?:number;direction?:Exclude<Direction,'alternate'>;compositionScale?:number};
-export type Item={kind:'image'|'video'|'text';asset?:string;text?:string;subtitle?:string;fit?:'cover'|'contain';sourceStart?:number;sourceEnd?:number;aspect?:number;scale?:number};
+export type Item={kind:'image'|'video'|'text';asset?:string;text?:string;subtitle?:string;fit?:'cover'|'contain';frame?:boolean;sourceStart?:number;sourceEnd?:number;aspect?:number;scale?:number};
 export type Placement={id:string;media?:string;rect?:Rect;scale?:number};
 export type Pose={at:number;name?:string;layout:string;items:(string|Placement)[];behaviour?:string;scale?:number;transition?:string|{type?:string;duration?:number;speed?:number;stagger?:number;direction?:Motion['direction'];edgeReveal?:boolean};motion?:Motion};
 export type Accent={at:number;duration?:number;effect:string;target:string;to?:string;intensity?:number;route?:{bend:number}};

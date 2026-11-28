@@ -43,3 +43,7 @@ Rendered inspection examples: [Journey](example-journey-storyboard.jpg) · [Thre
 ## Process diagrams and object handoff (v0.18)
 
 `pixel-link` accepts `route: {bend: 0.05..0.95}` for an orthogonal channel in the horizontal gap between live card edges. A missing route keeps the legacy straight connector. It does not route around arbitrary obstacles; author separated columns and inspect crossings. `shared/composition/handoff.ts` exports `processStages(base, rows, end, transition)` (explicit placements and reveal times → ordinary poses and paired persistent links) and `handoffToTimeline(compiledSource, timelineSettings, ids)`. The latter uses the exact final frame's fully revealed image bounds and requires matching stable IDs, source asset slots and managed binding keys. Use a common canvas and visual theme, clear unrelated cards before the boundary, and reserve the same result identities as destination timeline clips. This is an author-time bridge; it does not transfer runtime video clocks or audio files. See the timeline reference.
+
+### Frameless items
+
+An optional boolean `frame: false` on an item removes its automatic inset outline in both the native component and offline preview. Omitted or `true` preserves the original appearance. This allows artwork with its own chrome or layered interface parts to sit within a larger authored surface. It does not change opacity, clipping, placement or media identity.

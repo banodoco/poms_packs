@@ -51,7 +51,7 @@ def get_card(layer,pal):
   raw=src(c,f);sh,sw=raw.shape[:2];scale=(max if kind=='cover' else min)(ww/sw,hh/sh);rw,rh=max(1,round(sw*scale)),max(1,round(sh*scale));res=cv2.resize(raw,(rw,rh),interpolation=cv2.INTER_AREA if scale<1 else cv2.INTER_LINEAR)
   if kind=='cover':x,y=(rw-ww)//2,(rh-hh)//2;im=res[y:y+hh,x:x+ww].copy()
   else:im=np.full((hh,ww,3),bgr(pal['panel']),np.uint8);x,y=(ww-rw)//2,(hh-rh)//2;im[y:y+rh,x:x+rw]=res
- cv2.rectangle(im,(0,0),(ww-1,hh-1),bgr(pal['frameColor']),1)
+ if c.get('frame',True):cv2.rectangle(im,(0,0),(ww-1,hh-1),bgr(pal['frameColor']),1)
  cache[key]=im
  while len(cache)>32:cache.popitem(last=False)
  return im

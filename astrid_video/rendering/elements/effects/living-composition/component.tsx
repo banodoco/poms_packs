@@ -27,7 +27,7 @@ function Content({layer,palette,fps,assets}:{layer:Layer;palette:FramePlan['pale
   <svg width={box.width} height={box.height} style={{position:'absolute',inset:0,pointerEvents:'none'}}><defs><clipPath id={maskId} clipPathUnits="userSpaceOnUse">{reveal.revealed.map((r,i)=><rect key={i} {...r}/>)}</clipPath></defs></svg>
   <AbsoluteFill style={{backgroundColor:palette.panel,overflow:'hidden',clipPath:reveal.progress===1?undefined:`url(#${maskId})`}}>
    {content.kind==='text'?<AbsoluteFill style={{justifyContent:'center',padding:'8%',color:palette.foreground,boxSizing:'border-box',gap:font*.24}}><div style={{fontFamily:FONTS.editorial,fontSize:font,lineHeight:1.05,overflowWrap:'anywhere'}}>{content.text}</div>{content.subtitle&&<div style={{fontFamily:FONTS.body,fontSize:font*.43,color:palette.muted,lineHeight:1.25,overflowWrap:'anywhere'}}>{content.subtitle}</div>}</AbsoluteFill>:content.kind==='image'?<Img src={src} crossOrigin={managed?'anonymous':undefined} style={media}/>:<Freeze frame={sourceFrame}><OffthreadVideo src={src} crossOrigin={managed?'anonymous':undefined} trimBefore={Math.round((content.sourceStart??0)*fps)} muted style={media}/></Freeze>}
-   <div style={{position:'absolute',inset:0,boxShadow:`inset 0 0 0 1px ${palette.frameColor}`,pointerEvents:'none'}}/>
+   {content.frame!==false&&<div style={{position:'absolute',inset:0,boxShadow:`inset 0 0 0 1px ${palette.frameColor}`,pointerEvents:'none'}}/>}
   </AbsoluteFill>
   <svg width={box.width} height={box.height} style={{position:'absolute',inset:0,pointerEvents:'none'}} shapeRendering="crispEdges">{reveal.sparks.map((r,i)=><rect key={i} {...r} fill={palette.accent} opacity={.72}/>)}</svg>
  </div>;

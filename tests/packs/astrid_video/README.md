@@ -1,6 +1,6 @@
-# Astrid Video v0.19 — agent reply reveal
+# Astrid Video v0.20 — unified agent reply reveal
 
-Adds an author-time `replyRevealRecipe` with fixed agent identity and optional model badge; animated thinking/loading states become capability cards then final reply using Living Composition. No renderer changes. See `astrid_video/docs/references/agent-reply-reveal.md`. Compile the pure TS recipe with `tsc --target es2020 --module commonjs --strict --rootDir astrid_video --outDir preview astrid_video/extensions/reply-reveal.ts` and run `node preview/test-reply.cjs`.
+Adds an author-time `replyRevealRecipe` with fixed agent identity and optional model badge; animated thinking/loading states become capability cards then final reply using Living Composition. Existing composition renderers honor the optional `frame: false` item property; the frame engine remains unchanged. See `astrid_video/docs/references/agent-reply-reveal.md`. Compile the pure TS recipe with `tsc --target es2020 --module commonjs --strict --rootDir astrid_video --outDir preview astrid_video/extensions/reply-reveal.ts` and run `node preview/test-reply.cjs`.
 
 ## v0.18 — process choreography and image handoff
 
@@ -106,3 +106,5 @@ The local tests include all previous motion/composition regressions, strict pure
 ## v0.16 incremental timeline revision
 
 Retain earlier track blocks via `initiallyDocked`; animate new clips via the existing assembly choreography, then supply one bounded, grouped `revision` to move/trim and replace selected clips. Playback starts after this depicted revision. The existing Living Composition stable-media replacement and `pixel-connect` accents cover progressive inputs and branching dispatch without a new effect. See [timeline visualizers](astrid_video/docs/references/timeline-visualizers.md) and [composition recipes](astrid_video/docs/references/composition-recipes.md). All previous primitives remain available. Native rendering remains unverified.
+
+v0.20 adds an optional persistent message shell and cycling bounded body states; legacy reply recipes continue to work. See the Agent Reply Reveal reference for asset geometry and icon-anchored handoffs.
