@@ -1,0 +1,58 @@
+"""Declarative offline project runner; domain renderers own scene appearance."""
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+import argparse,json,subprocess as sp,shutil,hashlib
+from render_scene import plan,render_boundary
+P=Path(__file__).resolve().parent
+
+def run(*a):sp.run([str(x) for x in a],check=True)
+def read(p):return json.loads(p.read_text())
+def write(p,o):p.write_text(json.dumps(o,indent=2)+'\n')
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def count(p):return int(sp.check_output(['ffprobe','-v','error','-select_streams','v:0','-show_entries','stream=nb_frames','-of','csv=p=0',str(p)],text=True))
+def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in files));return p
+
+def render_project(root,manifest):
+ root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
+ w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};finished=set();pending=list(by)
+ assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
+ cursor=0
+ for id in m['cut']:
+  row=by[id];assert row['startFrame']==cursor and row['endFrame']>cursor;cursor=row['endFrame']
+ assert cursor==m['frames']
+ def length(id):return by[id]['endFrame']-by[id]['startFrame']
+ def endpoint(id,frame):
+  s=specs[id];engine={'agent-at-work':'activity','living-composition':'composition','timeline-assembly':'timeline'}[by[id]['engine']]
+  return dict(source=dict(engine=engine,params=s['composition'] if engine=='composition' else s['params'],**({'mode':s.get('mode','assemble')} if engine=='timeline' else {})),frames=length(id),frame=frame)
+ def render(id):
+  row=by[id];n=length(id);s=read(root/row['spec']);dest=root/row['output'];engine=row['engine'];path=resolved/(id+'.json');assert round(s.get('duration',n/fps)*fps)==n
+  if row.get('recipe')=='agent-reply':
+   s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
+  if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
+  specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
+  if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)
+  else:
+   renderer={'living-composition':'render_composition.py','continuous-sequence':'render_sequence.py','agent-at-work':'render_activity.py','timeline-assembly':'render_timeline.py'}[engine]
+   run('python',P/renderer,path,dest,*([assets,w,h,fps] if engine=='continuous-sequence' else [w,h,fps,assets]))
+  assert count(dest)==n,(id,count(dest),n)
+  if row.get('entry'):
+   e=row['entry'];k=e['frames'];src=e['from'];assert 1<k<n
+   b=dict(width=w,height=h,fps=fps,frames=k,**{'from':endpoint(src,length(src)-1),'to':endpoint(id,k-1)},objects=e['objects'],enter=e['enter']);write(resolved/(id+'-boundary.json'),b)
+   head=out/(id+'-entry.mp4');tail=out/(id+'-tail.mp4');render_boundary(b,assets,head);assert count(head)==k
+   run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'trim=start_frame={k},setpts=PTS-STARTPTS','-an','-c:v','libx264','-threads','2','-preset','fast','-crf','18','-pix_fmt','yuv420p',tail);assert count(tail)==n-k
+   joined=out/(id+'-joined.mp4');run('ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',listing(out/(id+'-concat.txt'),[head,tail]),'-c','copy',joined);assert count(joined)==n;joined.replace(dest)
+  if row.get('publishAsset'):shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
+  if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
+  return id
+ while pending:
+  ready=[id for id in pending if set(by[id].get('dependsOn',[]))<=finished]
+  if not ready:raise ValueError('Missing or cyclic render dependency')
+  batch=[id for id in ready if not by[id].get('entry')]
+  if batch:
+   with ThreadPoolExecutor(max_workers=3) as pool:done=list(pool.map(render,batch))
+  else:done=[render(ready[0])]
+  finished.update(done);pending=[id for id in pending if id not in finished]
+ final=root/m['final'];audio=root/m['audio'];run('ffmpeg','-y','-v','error','-f','concat','-safe','0','-i',listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),'-i',audio,'-shortest','-r',fps,'-c:v','libx264','-threads','4','-preset','fast','-crf','19','-pix_fmt','yuv420p','-c:a','aac','-b:a','128k','-movflags','+faststart',final);assert count(final)==m['frames']
+ write(root/'render-receipt.json',dict(frames=count(final),fps=fps,sha256=sha(final),audioSha256=sha(audio),scenes={id:sha(root/by[id]['output']) for id in by},nativeExport=False,manifestSha256=sha(manifest)));print('FINAL',final,flush=True)
+if __name__=='__main__':
+ p=argparse.ArgumentParser();p.add_argument('manifest',type=Path);p.add_argument('--root',type=Path,required=True);a=p.parse_args();render_project(a.root,a.manifest)
