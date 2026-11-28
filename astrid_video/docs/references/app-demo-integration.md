@@ -1,6 +1,6 @@
 # Real Astrid App demo integration — continuation checkpoint
 
-Status: design and isolated prototype only. Owner feedback rejected the prototype's duplicate editor chrome. The next implementation must mount the actual Astrid App. No native integration has been run, no product UI changes made, and no new native rendering element is declared.
+Status: historical continuation checkpoint. The routed fake-Runtime candidate has since captured genuine App screenshots but failed before completing the film. Owner direction is now to reuse the homepage/browser embedding architecture for a directly importable full-App host. Read [the updated source investigation and implementation plan](importable-app-demo-host.md) first; the earlier route below is retained as historical evidence, not the preferred end state. No production UI change or new native rendering element is declared.
 
 ## Ownership
 
