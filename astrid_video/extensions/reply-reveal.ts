@@ -32,3 +32,37 @@ export function replyRevealRecipe(r:ReplyReveal):Composition{
  put(answer,'Reply resolves',[...chrome(answer),body(r.answer)],transition);
  return {version:1,theme:'day',items,poses,behaviour:'none',restJitter:0,edgeReveal:true,organismIntensity:.08,organismSpread:.10,organismPixelSize:3,stagger:.02,pixelSize:12};
 }
+
+/** Unified message artwork: every state is a single full-shell image, so the
+ * outer border, header and model placement never split into individual cards.
+ * Artwork holds the same shell pixels and geometry across states; the pack
+ * schedules state variants and the capability-loop clock, not their artwork. */
+export type UnifiedReplyReveal={mode:'unified';question:string;thinkingBefore:string[];thinkingAfter?:string[];details:string[];answer:string;headerAt:number;modelAt?:number;detailsAt:number;answerAt:number;duration:number;fps:number;loopStep?:number};
+export function unifiedReplyRevealRecipe(r:UnifiedReplyReveal):Composition{
+ const fps=r.fps,stepSec=r.loopStep??.32;
+ if(!Number.isInteger(fps)||fps<12||fps>120||!Number.isFinite(stepSec)||stepSec<.15||stepSec>1)throw Error('Invalid unified reply clock');
+ const valid=(xs:string[],min:number,max:number)=>Array.isArray(xs)&&xs.length>=min&&xs.length<=max;
+ if(!valid(r.thinkingBefore,2,4)||!valid(r.details,2,8)||r.thinkingAfter!==undefined&&(!valid(r.thinkingAfter,2,4)||r.thinkingAfter.length!==r.thinkingBefore.length)||!!r.thinkingAfter!==(r.modelAt!==undefined))throw Error('Invalid unified reply variants');
+ const names=[r.question,...r.thinkingBefore,...(r.thinkingAfter??[]),...r.details,r.answer];
+ if(names.some(x=>typeof x!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(x))||new Set(names).size!==names.length)throw Error('Unified reply assets must have unique valid ids');
+ const frame=(t:number)=>{if(!Number.isFinite(t)||t<0)throw Error('Invalid unified reply time');return Math.round(t*fps);};
+ const header=frame(r.headerAt),model=r.modelAt===undefined?undefined:frame(r.modelAt),details=frame(r.detailsAt),answer=frame(r.answerAt),total=frame(r.duration),step=Math.max(1,frame(stepSec));
+ if(header<1||details-header<2||answer-details<2||total<=answer||total>90*fps||model!==undefined&&(model<=header||model>=details))throw Error('Invalid unified reply phase order');
+ const items:Record<string,Item>=Object.fromEntries(names.map(x=>[x,{kind:'image',asset:x,fit:'contain'}]));
+ const question:Placement={id:r.question,media:r.question,rect:{x:.27,y:.105,width:.62,height:.19}};
+ const shell=(media:string):Placement=>({id:r.thinkingBefore[0],media,rect:{x:.12,y:.345,width:.76,height:.415}});
+ const poses:Pose[]=[];
+ const put=(at:number,name:string,media?:string)=>poses.push({at:at/fps,name,layout:'custom',items:media?[question,shell(media)]:[question],transition:{type:'cut',duration:0}});
+ put(0,'Question');
+ const events=new Set<number>([header,details,answer]);
+ if(model!==undefined)events.add(model);
+ for(let t=header+step;t<details;t+=step)events.add(t);
+ for(let t=details+step;t<answer;t+=step)events.add(t);
+ for(const at of [...events].sort((a,b)=>a-b)){
+  if(at===answer){put(at,'Reply resolves',r.answer);continue;}
+  if(at>=details){put(at,at===details?'Connected capabilities':'Capability loop',r.details[Math.floor((at-details)/step)%r.details.length]);continue;}
+  const after=model!==undefined&&at>=model,variants=after?r.thinkingAfter!:r.thinkingBefore;
+  put(at,at===header?'Reply begins':at===model?'Model identified':'Thinking',variants[Math.floor((at-header)/step)%variants.length]);
+ }
+ return {version:1,theme:'day',items,poses,behaviour:'none',restJitter:0,organismIntensity:0};
+}
