@@ -1,6 +1,6 @@
 # Importable full Astrid App demonstration host
 
-Status: source investigation and implementation proposal, not a completed host or native export. Reviewed App main `cc1d48f016fde55ad6b0609c619d8a4bcec56823` and pack main `50ee9ddf84a3aeece80f62d07618cf368efcfe80`. Owner direction: do the same thing as the homepage, but for the whole application. Spoof data, not interface.
+Status: original source investigation, followed by candidate implementation in App and Marketing; browser and full-film qualification remain required. Reviewed App main `cc1d48f016fde55ad6b0609c619d8a4bcec56823` and pack main `50ee9ddf84a3aeece80f62d07618cf368efcfe80`. Owner direction: do the same thing as the homepage, but for the whole application. Spoof data, not interface.
 
 ## Existing seams (reuse, do not create parallel systems)
 
@@ -33,3 +33,9 @@ The previous routed fake Runtime adapter and the first failed render are not the
 [Hosted run 2](https://github.com/banodoco/astrid-marketing/actions/runs/46177247153) · [Saved browser evidence](https://github.com/banodoco/astrid-marketing/actions/runs/46177247153/artifacts/15276825904)
 
 Estimate (unmeasured engineering effort, assuming compatible checkout): full-shell/fixture seam 0.5–1.5 days; module/action qualification 1–2 days; deterministic capture/editing and visual polish 0.5–1.5 days. A static full-shell import should be the first small milestone, not a prerequisite to an elaborate platform refactor. This is an investigation only; no production source or capability claims changed.
+
+## Implementation checkpoint
+
+App candidate: [mountAstridDemo](https://github.com/banodoco/astrid-app/tree/c77d21a2f1a2098747a54a6b6a97f52ba3fb08a8/src/app/demo). Reuses AppFrame, AppMainContent, project controls, TimelineEditorShellCore, native player, data lanes, native TourSpotlight, and the browser in-memory provider. Adds local project documents and SHA256 content-addressed objects; passes existing document/profile ports through the embed assembly. Raw fixture transcripts are normalized into the existing validated timeline bundle, not written to the transient cache owned by the project transcript refresh lifecycle. No normal App routing or production extension gates changed.
+
+Marketing candidate: [first imported demonstration](https://github.com/banodoco/astrid-marketing/tree/b6ddea3c5e1c63a52be97417577f2894dc1626fd/projects/astrid-extension-showcase/importable). Uses actual bundled Lantern Valley media and native transcript/Three.js contributions. The other modules are illustrative and explicitly marked. The workflow first qualifies all eleven destinations, source-frame and identity evidence, and absence of Runtime requests, then attempts the full film. The working branches are not promoted or a native export claim. See [qualification run](https://github.com/banodoco/astrid-marketing/actions/runs/46179364911).
