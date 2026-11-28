@@ -1,0 +1,87 @@
+/** Browser scene director. The host owns genuine UI, semantic actions, and decoded media readiness.
+ * Never infer layout from authored rectangles; measure the live application. */
+import {ease,mix,interpolateBounds,inBounds} from './primitives.ts';
+const integer=(n,min=0)=>Number.isInteger(n)&&n>=min;
+const finite=Number.isFinite;
+const check=(ok,message)=>{if(!ok)throw Error(message);};
+const own=(object,key)=>Object.hasOwn(object,key);
+
+export function compileBrowserDemo(project,registry){
+ const {fps,canvas,workspace,views,beats,source}=project;
+ check(integer(fps,1)&&integer(canvas.width,1)&&integer(canvas.height,1)&&workspace.id,'Invalid canvas/workspace');
+ check(source.id&&source.binding&&integer(source.fps,1)&&integer(source.first)&&integer(source.last)&&source.first<=source.last&&finite(source.rate)&&source.rate>=0,'Invalid source clock');
+ for(const [id,view] of Object.entries(views)){
+  check(registry.panels.includes(view.panel)&&registry.previews.includes(view.preview)&&registry.layouts.includes(view.layout)&&Array.isArray(view.lanes)&&new Set(view.lanes).size===view.lanes.length&&view.lanes.every(x=>registry.lanes.includes(x)),'Unknown module in '+id);
+  check(view.focus==='none'||registry.anchors.includes(view.focus),'Unknown anchor in '+id);
+ }
+ let cursor=0;const ids=new Set();const steps=beats.map((beat,index)=>{
+  check(beat.id&&!ids.has(beat.id)&&own(views,beat.view)&&integer(beat.frames,1)&&integer(beat.move)&&beat.move<beat.frames,'Invalid beat '+beat.id);ids.add(beat.id);
+  const actions=new Set();for(const a of beat.actions??[]){
+   check(own(registry.actions,a.target)&&!actions.has(a.target)&&[a.from,a.to].every(finite)&&integer(a.start)&&integer(a.end)&&a.start<a.end&&a.end<beat.frames,'Invalid action '+a.target);actions.add(a.target);
+   const rule=registry.actions[a.target];check(a.from>=rule.min&&a.from<=rule.max&&a.to>=rule.min&&a.to<=rule.max,'Action outside domain '+a.target);
+  }
+  const result={...beat,index,start:cursor,end:cursor+beat.frames};cursor=result.end;return result;
+ });check(cursor>0,'Empty project');
+ check(source.first+Math.floor((cursor-1)*source.rate*source.fps/fps)<=source.last,'Presentation exceeds source extent');
+ return {...project,beats:steps,totalFrames:cursor,actionDefaults:Object.fromEntries(Object.entries(registry.actions).map(([id,r])=>[id,r.default]))};
+}
+
+export function sampleBrowserDemo(project,frame){
+ check(integer(frame)&&frame<project.totalFrames,'Frame outside demo');
+ const beat=project.beats.find(b=>frame<b.end),local=frame-beat.start,previous=project.beats[Math.max(0,beat.index-1)];
+ const actions={...project.actionDefaults};for(const a of beat.actions??[])actions[a.target]=mix(a.from,a.to,ease((local-a.start)/(a.end-a.start)));
+ const sourceFrame=project.source.first+Math.floor(frame*project.source.rate*project.source.fps/project.fps);
+ return {frame,local,beat,previous,view:project.views[beat.view],previousView:project.views[previous.view],actions,progress:beat.move?ease(local/beat.move):1,sourceFrame,sourceTime:sourceFrame/project.source.fps};
+}
+
+/** Project actual measured semantic objects into the existing Snapshot shape. */
+export function browserSnapshot(project,plan,observation){
+ check(observation.sourceFrame===plan.sourceFrame,'Observed source frame mismatch');
+ check(observation.ready===true&&observation.workspace&&observation.player,'Missing live workspace/player readiness');
+ const {width,height}=project.canvas;const objects=[];
+ for(const [id,box] of Object.entries(observation.anchors)){
+  check(inBounds(box,width,height),'Invalid live anchor '+id);
+  objects.push({id,kind:id==='player.media'?'video':'container',box,visible:true,sourceFrame:plan.sourceFrame,representation:'browser-dom',...(id==='player.media'?{asset:project.source.id,binding:project.source.binding}:{})});
+ }
+ check(objects.some(o=>o.id==='player.media'),'Missing live player anchor');
+ return {width,height,fps:project.fps,frame:plan.frame,objects};
+}
+
+/** Travel between measured endpoints; no offscreen/zero-size fake targets. */
+export function browserFocus(plan,previousBox,nextBox){
+ const p=plan.progress;
+ if(previousBox&&nextBox)return {box:interpolateBounds(previousBox,nextBox,p),opacity:1};
+ if(nextBox)return {box:nextBox,opacity:p};
+ if(previousBox)return {box:previousBox,opacity:1-p};
+ return null;
+}
+
+/** Modest camera reframing derived from the spotlight and real viewport. The host
+ * may composite it editorially; never resize/recreate app chrome to achieve a zoom. */
+export function browserCamera(focus,width,height,maxZoom=1.05){
+ if(!focus)return {scale:1,x:0,y:0};
+ const scale=mix(1,maxZoom,focus.opacity),b=focus.box;
+ return {scale,x:Math.max(width*(1-scale),Math.min(0,width/2-(b.x+b.width/2)*scale)),y:Math.max(height*(1-scale),Math.min(0,height/2-(b.y+b.height/2)*scale))};
+}
+
+/** Sequential capture from one already-mounted host. It is responsible for actual
+ * seek/pixel readiness; the director rejects missing anchors or changed identities.
+ * No frame is saved before the observation passes. */
+export async function captureBrowserDemo(project,host,{onFrame=()=>{}}={}){
+ let identity=null,previousBox=null,lastBox=null;const records=[];
+ for(let frame=0;frame<project.totalFrames;frame++){
+  const plan=sampleBrowserDemo(project,frame);
+  if(plan.local===0)previousBox=lastBox;
+  await host.apply(plan);
+  const observed=await host.observe(plan);
+  const snapshot=browserSnapshot(project,plan,observed);
+  const key=JSON.stringify([observed.workspace,observed.player]);
+  if(identity===null)identity=key;check(identity===key,'Workspace or player remounted at '+frame);
+  const nextBox=plan.view.focus==='none'?null:observed.anchors[plan.view.focus];
+  check(plan.view.focus==='none'||nextBox,'Missing focus anchor '+plan.view.focus);
+  const focus=browserFocus(plan,previousBox,nextBox),camera=browserCamera(focus,snapshot.width,snapshot.height);
+  await host.capture({plan,snapshot,focus,camera});
+  lastBox=nextBox;const record={frame,beat:plan.beat.id,sourceFrame:observed.sourceFrame,snapshot,focus,camera};records.push(record);await onFrame(record);
+ }
+ return {frames:records.length,identity:JSON.parse(identity),records};
+}
