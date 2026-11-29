@@ -136,10 +136,16 @@ export async function stepChildFrames(page,time,births) {
 }
 
 /** Pin CSS and Web Animations in every live frame, including same-origin frames. */
-export async function pinAnimations(page, time) {
- for (const frame of page.frames()) await evaluateLiveFrame(frame, value => {
-  for (const animation of document.getAnimations()) { animation.pause(); animation.currentTime = value; }
- },()=>time);
+export async function pinAnimations(page, time, {preserveEpoch=false}={}) {
+ for (const frame of page.frames()) await evaluateLiveFrame(frame, ({time,preserveEpoch}) => {
+  // Each document has its own animation identities. A newly observed animation
+  // starts at this film step; subsequent pins advance from that step.
+  const epochs = preserveEpoch ? (window.__astridAnimationEpochs ??= new WeakMap()) : null;
+  for (const animation of document.getAnimations()) {
+   if (epochs && !epochs.has(animation)) epochs.set(animation,time);
+   animation.pause(); animation.currentTime = epochs ? time-epochs.get(animation) : time;
+  }
+ },()=>({time,preserveEpoch}));
 }
 
 async function legacyMain() {
@@ -361,7 +367,7 @@ const advance=async frame=>{
  if(delta)await page.clock.runFor(delta);
  await page.evaluate(time=>window.__astridSteppedClock.step(time),frame*1000/project.fps);
  await stepChildFrames(page,frame*1000/project.fps,frameBirth);
- await pinAnimations(page,frame*1000/project.fps);
+ await pinAnimations(page,frame*1000/project.fps,{preserveEpoch:project.kind==='modern'});
  lastOutput=frame;
 };
 const waitPresented=async plan=>{
@@ -391,7 +397,9 @@ const host={
    if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
    if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
    if(plan.pose.pose)for(const lane of plan.view.lanes){try{await page.waitForFunction(key=>window.__astridImportableDemo.laneReady(key),lane,{timeout:5000});}catch(error){throw Error(`Unavailable lane ${lane} (${definition.lanes?.[lane]?.kindId}) at output ${plan.frame}`,{cause:error});}}
-   await waitPresented(plan);lastFrame=plan.sourceFrame;return;
+   await waitPresented(plan);
+   await pinAnimations(page,plan.frame*1000/project.fps,{preserveEpoch:true});
+   lastFrame=plan.sourceFrame;return;
   }
   if(epoch)Object.assign(plan,sampleBrowserDemo(project,plan.frame,epoch));
   const interaction=plan.beat.interaction?interactions[plan.beat.interaction]:undefined;
@@ -458,6 +466,7 @@ const host={
   await call('paint',plan.view.preview,plan.actions,plan.sourceFrame);
   await call('focus',focus);await settle();
   await waitPresented(plan);
+  if(project.kind==='modern')await pinAnimations(page,plan.frame*1000/project.fps,{preserveEpoch:true});
   await assertNoUnsupported();
   await page.screenshot({path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.png'),type:'png'});
   if(plan.local===Math.floor(plan.beat.frames/2)){await assertNoUnsupported();await page.screenshot({path:join(out,plan.beat.id+'.png')});}

@@ -140,3 +140,24 @@ test('opaque child preserves Date, callback receivers and same-frame RAF cancell
   assert.deepEqual(await frame.evaluate(()=>window.__events),['timer-window','interval-window','raf-window','other-raf','interval-window','next-raf']);
  } finally {await browser.close()}
 });
+
+test('modern animation pins preserve the film step where late keyframes and transitions appear', async () => {
+ const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER||'chrome',headless:true});
+ try {
+  for(let run=0;run<3;run++){
+   const page=await browser.newPage();
+   await page.setContent(`<style>@keyframes fade {from {opacity:0} to {opacity:1}} .key.on {animation:fade 300ms linear both} .transition {opacity:0;transition:opacity 300ms linear} .transition.on {opacity:1}</style><div class="key"></div><div class="transition"></div>`);
+   await pinAnimations(page,2000,{preserveEpoch:true});
+   await page.evaluate(()=>{const transition=document.querySelector('.transition');getComputedStyle(transition).opacity;document.querySelector('.key').classList.add('on');transition.classList.add('on');getComputedStyle(transition).opacity;});
+   const sample=async time=>{
+    await pinAnimations(page,time,{preserveEpoch:true});
+    return page.evaluate(()=>[...document.querySelectorAll('.key,.transition')].map(element=>Number(getComputedStyle(element).opacity)));
+   };
+   for(const [time,expected] of [[2000,0],[2042,0.14],[2300,1]]){
+    const values=await sample(time);
+    for(const value of values)assert.ok(Math.abs(value-expected)<0.01,`run ${run} at ${time}: ${values}`);
+   }
+   await page.close();
+  }
+ } finally {await browser.close()}
+});
