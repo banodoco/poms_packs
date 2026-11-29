@@ -20,6 +20,10 @@ def render_project(root,manifest):
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
  publishers=[s['publishAsset'] for s in m['renderOrder'] if s.get('publishAsset')]
  if len(publishers)!=len(set(publishers)):raise ValueError('Duplicate published asset')
+ for claim in m.get('proofClaims',[]):
+  if not isinstance(claim,dict) or set(claim)!={'capture','scene','claim'} or not isinstance(claim['claim'],str) or not claim['claim'].strip():raise ValueError('Invalid proof claim')
+  source=claim['capture'];scene=claim['scene']
+  if source not in by or by[source]['engine']!='app-demo' or not by[source].get('publishAsset') or scene not in by or scene not in m['cut'] or source not in by[scene].get('dependsOn',[]) or by[scene]['engine']!='continuous-sequence':raise ValueError('Proof claim needs a dependent capture and cut scene')
  cursor=0
  for id in m['cut']:
   row=by[id];assert row['startFrame']==cursor and row['endFrame']>cursor;cursor=row['endFrame']
@@ -52,7 +56,7 @@ def render_project(root,manifest):
    if row.get('publishAsset'):
     shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
     capture_tracks[row['publishAsset']]=track
-    capture_details[id]={'demo':row['demo'],'asset':row['publishAsset'],'movieSha256':sha(dest),'anchorsSha256':sha(cached/'full/anchors.json'),'appCommit':receipt.get('appCommit'),'packCommit':receipt.get('packCommit')}
+    capture_details[id]={'demo':row['demo'],'asset':row['publishAsset'],'movieSha256':sha(dest),'anchorsSha256':sha(cached/'full/anchors.json'),'appCommit':receipt.get('appCommit'),'packCommit':receipt.get('packCommit'),**({'patchAudit':receipt['patchAudit']} if 'patchAudit' in receipt else {})}
    if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
    print('APP DEMO',id,'reused' if reused else 'captured',flush=True)
    return id
@@ -93,7 +97,6 @@ def render_project(root,manifest):
    with ThreadPoolExecutor(max_workers=3) as pool:done=list(pool.map(render,batch))
   else:done=[render(ready[0])]
   finished.update(done);pending=[id for id in pending if id not in finished]
- final=root/m['final'];audio=root/m['audio'];encode_project(listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),audio,final,fps,w,h);assert count(final)==m['frames']
  claims=[]
  for claim in m.get('proofClaims',[]):
   if not isinstance(claim,dict) or set(claim)!={'capture','scene','claim'} or not isinstance(claim['claim'],str) or not claim['claim'].strip():raise ValueError('Invalid proof claim')
@@ -101,6 +104,7 @@ def render_project(root,manifest):
   if source not in capture_details or scene not in by or scene not in m['cut'] or source not in by[scene].get('dependsOn',[]) or by[scene]['engine']!='continuous-sequence':raise ValueError('Proof claim needs a dependent capture and cut scene')
   if capture_details[source]['asset'] not in [p.get('asset') for p in specs[scene]['params']['panels']]:raise ValueError('Proof claim capture is not displayed by its scene')
   claims.append({**claim,'captureDetails':capture_details[source],'sceneSha256':sha(root/by[scene]['output'])})
+ final=root/m['final'];audio=root/m['audio'];encode_project(listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),audio,final,fps,w,h);assert count(final)==m['frames']
  result=dict(frames=count(final),fps=fps,sha256=sha(final),audioSha256=sha(audio),scenes={id:sha(root/by[id]['output']) for id in by},nativeExport=False,manifestSha256=sha(manifest))
  if claims:result['proofClaims']=claims
  write_receipt(root/'render-receipt.json',result);print('FINAL',final,flush=True)
