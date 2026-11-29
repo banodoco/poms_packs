@@ -126,7 +126,12 @@ class TimelineFrenzy:
     AUDIO = [(126, 184, 168, 255), (176, 196, 132, 255), (150, 170, 214, 255)]
 
     def __init__(self, rect, tracks, thumbs, t0, freeze_at, seed=11, clips=24, start_interval=.62,
-                 end_interval=.11, move=.11, enter=.35, timecode='00:00:{:02d}:{:02d}'):
+                 end_interval=.11, move=.11, enter=.35, timecode='00:00:{:02d}:{:02d}', decelerate=None):
+        """``decelerate=(d0, d1)``: instead of stopping dead at ``freeze_at``, the frenzy's clock
+        slows smoothly from full speed at d0 to rest at d1 (velocity eases to zero), reaching
+        d0 + (d1 - d0) / 2 of frenzy time. Set ``freeze_at`` to that value so the clips'
+        schedule ends exactly where the clock comes to rest."""
+        self.decelerate = decelerate
         self.x, self.y, self.w, self.h = rect
         self.tracks = tracks
         self.thumbs = thumbs
@@ -157,6 +162,16 @@ class TimelineFrenzy:
             self.clips.append(dict(states=states, thumb=i % max(1, len(thumbs)), name=f'shot_{i + 1:02d}_v{rnd.randint(1, 9)}',
                                    hue=i % len(self.AUDIO), side=rnd.choice((-1, 1))))
         self._strip = {}
+
+    def clock(self, t):
+        """Frenzy time for scene time t (identity unless decelerating)."""
+        if not self.decelerate:
+            return t
+        d0, d1 = self.decelerate
+        if t <= d0:
+            return t
+        u = min(1.0, (t - d0) / (d1 - d0))
+        return d0 + (d1 - d0) * (u - u * u / 2)
 
     def _state(self, clip, t):
         st = clip['states']
@@ -198,6 +213,7 @@ class TimelineFrenzy:
         return self.x + self.label_w + 4 + span * min(.98, max(.02, u))
 
     def layer(self, size, t, alpha=1.0, origin=(0, 0)):
+        t = self.clock(t)
         out = Image.new('RGBA', size, (0, 0, 0, 0))
         panel = Image.new('RGBA', (self.w, self.h), (0, 0, 0, 0))
         d = ImageDraw.Draw(panel)
