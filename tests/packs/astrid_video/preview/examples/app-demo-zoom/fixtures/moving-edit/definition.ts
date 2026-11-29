@@ -7,7 +7,7 @@ const filename='Passing shapes.mp4';
 const resolution='1280x720';
 
 export default {
- id:'demo',
+ id:'moving-edit',
  title:'Passing shapes',
  fps:24,
  canvas:{width:1600,height:900},

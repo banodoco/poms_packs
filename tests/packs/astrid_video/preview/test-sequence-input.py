@@ -6,6 +6,7 @@ here=Path(__file__).resolve().parent
 root=here.parent/'astrid_video'
 descriptor=yaml.safe_load((root/'rendering/elements/effects/continuous-sequence/element.yaml').read_text())
 params=json.loads((here/'examples/app-demo-zoom/sequence.json').read_text())['params']
+assert (here/'examples/app-demo-zoom/fixtures/passing-shapes/definition.ts').read_bytes()==(root/'shared/browser-demo/examples/passing-shapes/definition.ts').read_bytes()
 jsonschema.validate(params,descriptor['schema'])
 invalid={**params,'camera':[{'at':0,'target':'app:bad name','easing':'settle'}]}
 assert list(jsonschema.Draft202012Validator(descriptor['schema']).iter_errors(invalid))
@@ -42,4 +43,12 @@ with tempfile.TemporaryDirectory() as temp:
  try: render_project(root,root/'manifest.json')
  except ValueError as error: assert 'Incomplete or mismatched App demo anchor track' in str(error)
  else: raise AssertionError('truncated capture track accepted')
-print('PASS: public App anchor/easing schema, forged tracks, duplicate publishers and incomplete capture refusal')
+with tempfile.TemporaryDirectory() as temp:
+ root=Path(temp);(root/'final.mp4').write_bytes(b'prior film');(root/'render-receipt.json').write_text('prior receipt')
+ row={'id':'scene','engine':'continuous-sequence','spec':'unused','output':'output/scene.mp4','startFrame':0,'endFrame':24}
+ (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[row],'cut':['scene'],'audio':'unused','final':'final.mp4','proofClaims':[{'capture':'missing','scene':'scene','claim':'wrong'}]}))
+ try: render_project(root,root/'manifest.json')
+ except ValueError as error: assert 'Proof claim needs' in str(error)
+ else: raise AssertionError('invalid proof claim accepted')
+ assert (root/'final.mp4').read_bytes()==b'prior film' and (root/'render-receipt.json').read_text()=='prior receipt'
+print('PASS: public schema, capture provenance and invalid proof claim refusal')

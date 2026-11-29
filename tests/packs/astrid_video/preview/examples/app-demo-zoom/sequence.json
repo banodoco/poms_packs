@@ -9,7 +9,7 @@
       {
         "id": "app",
         "kind": "video",
-        "asset": "capture",
+        "asset": "moving-capture",
         "rect": {
           "x": 0,
           "y": 0,
