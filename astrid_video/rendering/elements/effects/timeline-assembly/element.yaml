@@ -17,7 +17,7 @@ metadata:
     timeline tracks, then a supplied rendered video plays above the completed edit.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:06c1abfa5b3625d61d04f85dc190018ca8ae895e7ea615326dc4ed163c28cc05
+  sourceClosureSha256: sha256:290d3092815887888c6d02ae66ac19d1dfd325c3dec264f7db815ec635fe93f3
 defaults:
   theme: day
   title: The edit takes shape.
@@ -310,6 +310,67 @@ schema:
       type: number
       minimum: 0
       maximum: 3
+    revisions:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+        - at
+        - duration
+        - clips
+        properties:
+          at:
+            type: number
+            minimum: 0
+          duration:
+            type: number
+            exclusiveMinimum: 0
+          clips:
+            type: array
+            minItems: 1
+            maxItems: 16
+            items:
+              type: object
+              additionalProperties: false
+              required:
+              - id
+              properties:
+                id:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                at:
+                  type: number
+                  minimum: 0
+                duration:
+                  type: number
+                  exclusiveMinimum: 0
+                asset:
+                  type: string
+                  pattern: ^[A-Za-z0-9_-]{1,64}$
+                label:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+      maxItems: 32
+    buildUp:
+      type: object
+      additionalProperties: false
+      properties:
+        initial:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
+        order:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          items:
+            type: string
+            pattern: ^[A-Za-z0-9_-]{1,64}$
   required:
   - timelineDuration
   - tracks
