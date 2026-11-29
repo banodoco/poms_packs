@@ -1,7 +1,7 @@
 schema_version: 3
 id: astrid_video
 name: Astrid Video
-version: 0.21.0
+version: 0.22.0
 status: active
 domain: media
 stability: experimental
@@ -293,4 +293,6 @@ resources:
 - kind: skill
   path: docs/skills/demonstrating-astrid-app/SKILL.md
 - kind: reference
-  path: docs/references/app-demo-integration.md
+  path: docs/references/app-demo.md
+- kind: reference
+  path: shared/scene/app-demo.schema.json
