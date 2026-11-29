@@ -58,6 +58,13 @@ revision_env={**env,'ASTRID_DEMO_FIXTURES':str(fixtures),'ASTRID_DEMO_STEPPED_CL
 p=subprocess.run([str(here/'local.sh'),str(app),str(root/'revision'),'smoke','--demo','revision'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 (root/'revision.log').write_text(p.stdout);assert p.returncode==0,p.stdout
 revised=json.loads((root/'revision/smoke/smoke-receipt.json').read_text())['frameAudit'];assert all(not f['media']['images'] for f in revised if f['sourceFrame']<=22) and any(f['sourceFrame']==23 and len(f['media']['videos'])==1 and len(f['media']['images'])==1 for f in revised),revised
+# A long audio track keeps the total duration fixed while the visual edit lands.
+fixed=copy.deepcopy(definition);fixed['id']='fixed-bound';fixedConfig=fixed['workspace']['seed']['config'];fixedConfig['tracks'].append({'id':'A1','kind':'audio','label':'Audio'});fixedConfig['clips'].append({'id':'anchor','track':'A1','clipType':'media','at':0,'hold':4,'asset':'a0'})
+for item in fixed['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/fixed-bound/')
+fDir=fixtures/'fixed-bound';shutil.copytree(demo/'media',fDir/'media');(fDir/'definition.ts').write_text('export default '+json.dumps(fixed)+';\n')
+p=subprocess.run([str(here/'local.sh'),str(app),str(root/'fixed-bound'),'smoke','--demo','fixed-bound'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+(root/'fixed-bound.log').write_text(p.stdout);assert p.returncode==0,p.stdout
+fixedFrames=json.loads((root/'fixed-bound/smoke/smoke-receipt.json').read_text())['frameAudit'];assert next(f for f in fixedFrames if f['frame']==9)['sourceFrame']==8,fixedFrames
 # Canonical occurrence edits must fail before capture, in both inspect and smoke.
 bad=copy.deepcopy(definition);bad['id']='canonical-edit';bad['workspace']['seed']['config']['clips'][1]['app']={'canonicalTiming':{'occurrenceStartMs':1000,'occurrenceDurationMs':1000}}
 for item in bad['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/canonical-edit/')
