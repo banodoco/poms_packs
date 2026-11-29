@@ -38,20 +38,28 @@ class PileOn:
     """
 
     def __init__(self, cards, area, t0, t_last, count, seed=7, accel=2.4, drop=.18,
-                 max_angle=8.0, scale_range=(.82, 1.08), first_area=None, sweep_at=None, gravity=2600.0):
+                 max_angle=8.0, scale_range=(.82, 1.08), first_area=None, sweep_at=None, gravity=2600.0,
+                 times=None, slots=None):
+        """``times``: explicit arrival times (overrides the accelerating formula, e.g. summoned
+        cards on gesture beats). ``slots``: (cx, cy, scale, angle) for the first cards, so an
+        orderly arrangement can precede the chaos; later cards are random inside ``area``."""
         rnd = random.Random(seed)
         self.items = []
         x0, y0, x1, y1 = area
         for i in range(count):
             u = i / max(1, count - 1)
-            at = t0 + (t_last - t0) * (1 - (1 - u) ** accel)
+            at = times[i] if times is not None else t0 + (t_last - t0) * (1 - (1 - u) ** accel)
             box = first_area if (first_area and i < max(2, count // 6)) else area
             bx0, by0, bx1, by1 = box
             card = cards[i % len(cards)]
             s = rnd.uniform(*scale_range)
+            angle = rnd.uniform(-max_angle, max_angle)
+            cx, cy = rnd.uniform(bx0, bx1), rnd.uniform(by0, by1)
+            if slots is not None and i < len(slots):
+                cx, cy, s, angle = slots[i]
             self.items.append(dict(
-                card=card, at=at, scale=s, angle=rnd.uniform(-max_angle, max_angle),
-                cx=rnd.uniform(bx0, bx1), cy=rnd.uniform(by0, by1),
+                card=card, at=at, scale=s, angle=angle,
+                cx=cx, cy=cy,
                 sweep=(sweep_at + rnd.uniform(0, .16)) if sweep_at is not None else None,
                 vx=rnd.uniform(-160, 160), spin=rnd.uniform(-40, 40)))
         self.drop = drop
