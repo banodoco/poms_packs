@@ -7,6 +7,12 @@ import {checkoutCommit,packRoot,loadDemo,createRegistry} from './plan.mjs';
 import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,PLAYER_CLOCK_ORIGIN} from '../scene/browser-demo.mjs';
 // Installed before document scripts. The sandbox owns its clock independently of the
 // parent, including when an opaque frame is created after capture has paused.
+export const WAITING_ACTION_LIMIT = 'A waiting action state is not supported by the first cue set; it needs an App presentation change.';
+export function captureLimitsFor(kind){
+ const limits=['Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
+ if(kind==='modern')limits.push(WAITING_ACTION_LIMIT);
+ return limits;
+}
 export const STEPPED_WALL_TIME = Date.UTC(2026,0,1,0,10,0);
 export function installSteppedClock({origin,wall}) {
  const topFrame = window === window.top;
@@ -271,7 +277,7 @@ if(interactionNames.size){
 }
 const chatVisible=demoUrl.searchParams.get('chat')!=='off';
 const theme=demoUrl.searchParams.get('theme')==='light'?'light':'dark';
-const captureLimits=['Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
+const captureLimits=captureLimitsFor(project.kind);
 const origin=demoUrl.origin;
 await mkdir(join(out,'frames'),{recursive:true});
 const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER || 'chrome',headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
@@ -364,6 +370,7 @@ const host={
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
+   if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
    await waitPresented(plan);lastFrame=plan.sourceFrame;return;
   }
   if(epoch)Object.assign(plan,sampleBrowserDemo(project,plan.frame,epoch));

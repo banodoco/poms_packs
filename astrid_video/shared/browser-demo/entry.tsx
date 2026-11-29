@@ -171,6 +171,21 @@ const appDemo = {
     }
     controller().setView({panel, layout: view.layout, transcript, lanes: transientLanes});
   },
+  panelReady(key: string) {
+    const target=panels[key];
+    if(!target)throw Error(`Unknown panel destination: ${key}`);
+    const dock=document.querySelector<HTMLElement>('[data-testid="video-editor-right-panel-dock"][data-open="true"]');
+    if(!dock)return false;
+    const tab=target==='host:properties'?'Inspector':target==='host:extensions'?'Extensions':null;
+    if(tab)return Array.from(dock.querySelectorAll<HTMLElement>('[role="tab"][aria-selected="true"]')).some(element=>element.getAttribute('aria-label')?.startsWith(tab));
+    const element=dock.querySelector<HTMLElement>(`[data-panel-key="${CSS.escape(target)}"]`);
+    if(!element)return false;
+    for(let node:HTMLElement|null=element;node;node=node.parentElement){
+      const style=getComputedStyle(node);
+      if(node.hidden||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return false;
+    }
+    const bounds=element.getBoundingClientRect();return bounds.width>0&&bounds.height>0;
+  },
   seek: (seconds: number) => controller().seek(seconds),
   playbackRate: (rate: number) => setPreviewPlaybackPreferences({rate}),
   applyFrame(frame: {conversation:ConversationItem[];draft:string;patch:{id:string;patch:Parameters<DemoController['applyPatch']>[1]}|null;timeline:{clips:{id:string;at:number;duration:number;asset?:string}[]}|null}) {

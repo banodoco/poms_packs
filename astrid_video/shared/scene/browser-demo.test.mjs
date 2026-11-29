@@ -1,7 +1,8 @@
+import {captureLimitsFor,WAITING_ACTION_LIMIT} from '../browser-demo/capture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compileTimeline,timelineFrame} from '../timeline/model.ts';
-import {compileBrowserDemo,compileModernBrowserDemo,sampleModernBrowserDemo,compileLegacyBrowserDemo,compileBrowserPlayback,sampleBrowserPlayback,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
+import {compileBrowserDemo,compileModernBrowserDemo,sampleModernBrowserDemo,compileLegacyBrowserDemo,compileBrowserPlayback,sampleBrowserPlayback,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserSnapshot,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
 const box={x:10,y:20,width:40,height:30},other={x:50,y:20,width:40,height:30};
 const registry={panels:['inspector'],previews:['standard'],layouts:['normal'],lanes:[],anchors:['panel'],actions:{'panel.value':{default:0,min:0,max:1}}};
 const project={fps:24,canvas:{width:100,height:100},workspace:{id:'fixture'},source:{id:'clip',binding:'fixture.mp4',fps:30,first:10,last:100,rate:.5},views:{wide:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'none'},panel:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'panel'}},beats:[{id:'intro',view:'wide',frames:3,move:0},{id:'panel',view:'panel',frames:5,move:2,actions:[{target:'panel.value',from:0,to:1,start:1,end:3}]},{id:'outro',view:'wide',frames:3,move:2}]};
@@ -244,4 +245,27 @@ test('build-up rejects dropped recreated fields without restricting initial clip
  delete clip.from;delete clip.to;clip.keyframes=[{time:0,value:1}];
  assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*keyframes/);
  input.timeline.buildUp.initial=['a'];assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
+});
+
+test('modern snapshots report the measured player as a container, not assumed media',()=>{
+ const compiled=compileModernBrowserDemo(modern,poseRegistry),plan=sampleModernBrowserDemo(compiled,120);
+ const observed={sourceFrame:plan.sourceFrame,ready:true,workspace:'w',player:'p',anchors:{'player.media':box}};
+ const player=browserSnapshot(compiled,plan,observed).objects[0];
+ assert.equal(player.kind,'container');assert.equal(player.representation,'browser-dom');
+ for(const field of ['asset','binding','sourceFrame'])assert.equal(Object.hasOwn(player,field),false);
+ const legacy=compiledLegacyPlayer();assert.equal(legacy.kind,'video');assert.equal(legacy.asset,'clip');
+});
+function compiledLegacyPlayer(){const p=compiled(),plan=sampleBrowserDemo(p,0);return browserSnapshot(p,plan,{sourceFrame:plan.sourceFrame,ready:true,workspace:'w',player:'p',anchors:{'player.media':box}}).objects[0];}
+test('modern capture receipts include the waiting-action limitation',()=>{
+ assert.ok(captureLimitsFor('modern').includes(WAITING_ACTION_LIMIT));
+ assert.match(WAITING_ACTION_LIMIT,/waiting action state.*App presentation change/i);
+ assert.equal(captureLimitsFor(undefined).includes(WAITING_ACTION_LIMIT),false);
+});
+
+test('authored speed on a hold is rejected only where App would drop it',()=>{
+ const input=structuredClone(modern);input.timeline={buildUp:{}};input.workspace.seed.config.clips[0].speed=1;
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*hold with speed/);
+ input.timeline.buildUp.initial=['a'];assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
+ input.timeline.revisions=[{at:4,duration:1,clips:[{id:'a',duration:1}]}];
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/revision 1 clip a.*hold with speed/);
 });

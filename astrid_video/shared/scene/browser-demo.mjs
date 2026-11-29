@@ -86,13 +86,13 @@ export function compileModernBrowserDemo(project,registry){
  if(project.timeline?.buildUp)for(const clip of config.clips){
   if((project.timeline.buildUp.initial??[]).includes(clip.id))continue;
   for(const key of Object.keys(clip))check(restoreFields.has(key),`Timeline buildUp clip ${clip.id}: ${key} cannot be restored by the App patch compiler`);
-  check(!(finite(clip.hold)&&finite(clip.speed)&&clip.speed!==1),`Timeline buildUp clip ${clip.id}: hold with speed cannot be restored by the App patch compiler`);
+  check(!(finite(clip.hold)&&own(clip,'speed')),`Timeline buildUp clip ${clip.id}: hold with speed cannot be restored by the App patch compiler`);
   check(!(finite(clip.hold)&&(own(clip,'from')||own(clip,'to'))),`Timeline buildUp clip ${clip.id}: hold with trim cannot be restored by the App patch compiler`);
  }
  for(const [index,revision] of revisions.entries())for(const change of revision.clips){
   check(ids.has(change.id),`Timeline revision ${index+1}: unknown clip ${change.id}`);
   const source=config.clips.find(clip=>clip.id===change.id);
-  if(change.duration!==undefined)check(!(finite(source.hold)&&finite(source.speed)&&source.speed!==1),`Timeline revision ${index+1} clip ${change.id}: hold with speed cannot be trimmed by the App patch compiler`);
+  if(change.duration!==undefined)check(!(finite(source.hold)&&own(source,'speed')),`Timeline revision ${index+1} clip ${change.id}: hold with speed cannot be trimmed by the App patch compiler`);
   if(change.asset!==undefined)check(own(assets,change.asset),`Timeline revision ${index+1} clip ${change.id}: unknown asset ${change.asset}`);
  }
  const poseScript=compileBrowserPoses({fps,duration,poses:project.poses,accents:project.accents},registry);
@@ -371,7 +371,8 @@ export function browserSnapshot(project,plan,observation){
  const {width,height}=project.canvas;const objects=[];
  for(const [id,box] of Object.entries(observation.anchors)){
   check(inBounds(box,width,height),'Invalid live anchor '+id);
-  objects.push({id,kind:id==='player.media'?'video':'container',box,visible:true,sourceFrame:plan.sourceFrame,representation:'browser-dom',...(id==='player.media'?{asset:project.source.id,binding:project.source.binding}:{})});
+  if(project.kind==='modern')objects.push({id,kind:'container',box,visible:true,representation:'browser-dom'});
+  else objects.push({id,kind:id==='player.media'?'video':'container',box,visible:true,sourceFrame:plan.sourceFrame,representation:'browser-dom',...(id==='player.media'?{asset:project.source.id,binding:project.source.binding}:{})});
  }
  check(objects.some(o=>o.id==='player.media'),'Missing live player anchor');
  return {width,height,fps:project.fps,frame:plan.frame,objects};
