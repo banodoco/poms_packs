@@ -52,14 +52,14 @@ shutil.copyfile(root/'video.mp4',demo/'media/video.mp4');shutil.copyfile(root/'s
 seed=copy.deepcopy(registry)
 for index,name in enumerate(('video.mp4','still.webp')):
  seed['assets'][f'a{index}'].pop('media_id');seed['assets'][f'a{index}']['file']=f'./demos/revision/media/{name}'
-definition={'id':'revision','title':'Revision','fps':24,'canvas':{'width':1600,'height':900},'workspace':{'id':'p','projectName':'P','timelineId':'t','timelineName':'T','seed':{'config':transition,'registry':seed}},'panels':{'inspector':'host:properties'},'duration':1.4,'poses':[{'at':0,'layout':'dock','panel':'inspector','lanes':[]}],'timeline':{'revisions':[{'at':.25,'duration':.2,'clips':[{'id':'c1','at':1.125}]}]},'playback':[{'at':0,'action':'play'}]}
+definition={'id':'revision','title':'Revision','fps':48,'canvas':{'width':1600,'height':900},'workspace':{'id':'p','projectName':'P','timelineId':'t','timelineName':'T','seed':{'config':transition,'registry':seed}},'panels':{'inspector':'host:properties'},'duration':1.4,'poses':[{'at':0,'layout':'dock','panel':'inspector','lanes':[]}],'timeline':{'revisions':[{'at':.25,'duration':.2,'clips':[{'id':'c1','at':1.125}]}]},'playback':[{'at':0,'action':'play'}]}
 (demo/'definition.ts').write_text('export default '+json.dumps(definition)+';\n')
 revision_env={**env,'ASTRID_DEMO_FIXTURES':str(fixtures),'ASTRID_DEMO_STEPPED_CLOCK':'1'}
 p=subprocess.run([str(here/'local.sh'),str(app),str(root/'revision'),'smoke','--demo','revision'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 (root/'revision.log').write_text(p.stdout);assert p.returncode==0,p.stdout
 revised=json.loads((root/'revision/smoke/smoke-receipt.json').read_text())['frameAudit'];assert all(not f['media']['images'] for f in revised if f['sourceFrame']<=22) and any(f['sourceFrame']==23 and len(f['media']['videos'])==1 and len(f['media']['images'])==1 for f in revised),revised
-# A long audio track keeps the total duration fixed while the visual edit lands.
-fixed=copy.deepcopy(definition);fixed['id']='fixed-bound';fixedConfig=fixed['workspace']['seed']['config'];fixedConfig['tracks'].append({'id':'A1','kind':'audio','label':'Audio'});fixedConfig['clips'].append({'id':'anchor','track':'A1','clipType':'media','at':0,'hold':4,'asset':'a0'})
+# A long still keeps the total duration fixed while the visual edit lands.
+fixed=copy.deepcopy(definition);fixed['id']='fixed-bound';fixed['fps']=24;fixedConfig=fixed['workspace']['seed']['config'];fixedConfig['tracks'].append({'id':'V2','kind':'visual','label':'Still'});fixedConfig['clips'].append({'id':'anchor','track':'V2','clipType':'media','at':0,'hold':4,'asset':'a1'})
 for item in fixed['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/fixed-bound/')
 fDir=fixtures/'fixed-bound';shutil.copytree(demo/'media',fDir/'media');(fDir/'definition.ts').write_text('export default '+json.dumps(fixed)+';\n')
 p=subprocess.run([str(here/'local.sh'),str(app),str(root/'fixed-bound'),'smoke','--demo','fixed-bound'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
