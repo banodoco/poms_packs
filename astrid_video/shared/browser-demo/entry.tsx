@@ -110,9 +110,10 @@ function identity(element: Element) {
 
 type ObservedClip={id:string;track:string;at:number;duration:number;asset?:string};
 let desiredClips:readonly ObservedClip[]=startupConfig.clips.map(clip=>({id:clip.id,track:clip.track,at:clip.at,duration:getClipTimelineDuration(clip),...(clip.asset?{asset:clip.asset}:{})}));
+const rendersMedia=(clip:{clipType?:string;elementRef?:{kind?:string}})=>clip.elementRef?.kind==='animation'||((!clip.elementRef||clip.elementRef.kind==='transition')&&(!clip.clipType||['media','hold','image'].includes(clip.clipType)));
 let imageClips:{id:string;start:number;end:number;src:string}[]=stepped&&modern?startupConfig.clips.flatMap(clip=>{
  const track=workspace.seed.config.tracks?.find(item=>item.id===clip.track),asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
- if(track?.role==='source'||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type?.startsWith('image'))return [];
+ if(!rendersMedia(clip)||track?.role==='source'||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type?.startsWith('image'))return [];
  if(!asset.file)throw Error(`Image clip ${clip.id} has no file`);
  const start=Math.max(0,secondsToFrames(clip.at,sourceFps));return [{id:clip.id,start,end:start+getClipDurationInFrames(clip,sourceFps),src:new URL(asset.file,document.baseURI).href}];
 }):[];
@@ -130,7 +131,7 @@ const equalClips=(actual:readonly ObservedClip[],expected:readonly ObservedClip[
 // active video clip IDs. This also catches one missing marker among valid ones.
 let videoClips = stepped ? startupConfig.clips.flatMap(clip => {
   const track = workspace.seed.config.tracks?.find(track => track.id === clip.track);
-  if (track?.role==='source'||!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
+  if ((modern&&!rendersMedia(clip))||track?.role==='source'||!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
   const asset = workspace.seed.registry?.assets[clip.asset];
   if (!asset?.type?.startsWith('video')) return [];
   if (!asset.file) throw Error(`Video clip ${clip.id} has no file`);
@@ -236,7 +237,7 @@ const appDemo = {
         const original=workspace.seed.config.clips.find(item=>item.id===clip.id);
         const track=workspace.seed.config.tracks?.find(item=>item.id===original?.track);
         const asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
-        if(track?.role==='source'||!original||original.enabled===false||original.active===false||original.disabled||original.hidden||original.deleted||original.opacity===0||track?.opacity===0||!asset?.type||!(/^(video|image)/.test(asset.type)))return [];
+        if(track?.role==='source'||!original||!rendersMedia(original)||original.enabled===false||original.active===false||original.disabled||original.hidden||original.deleted||original.opacity===0||track?.opacity===0||!asset?.type||!(/^(video|image)/.test(asset.type)))return [];
         if(!asset.file)throw Error(`Clip ${clip.id} has no file`);
         const start=Math.max(0,secondsToFrames(clip.at,sourceFps));
         return [{id:clip.id,start,end:start+Math.max(1,secondsToFrames(clip.duration,sourceFps)),src:new URL(asset.file,document.baseURI).href,type:asset.type}];
