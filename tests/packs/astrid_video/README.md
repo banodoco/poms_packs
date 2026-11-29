@@ -1,3 +1,9 @@
+# Astrid Video v0.22 — App Demo footage
+
+Use the real Astrid editor to record a fixture-backed conversation, timeline edit or playback sequence. The [App Demo reference](../../../astrid_video/docs/references/app-demo.md) covers the authoring schema, local capture, output files and limits. The [two-scene project](preview/examples/app-demo-project/README.md) exercises the runner and capture reuse.
+
+From the repository root, run `python tests/packs/astrid_video/run_local.py` for the offline pack checks. Browser capture requires the paired App checkout, browser and media dependencies described in the reference. Native admission and export require a configured native host.
+
 # Astrid Video v0.19 — agent reply reveal
 
 Adds an author-time `replyRevealRecipe` with fixed agent identity and optional model badge; animated thinking/loading states become capability cards then final reply using Living Composition. No renderer changes. See `astrid_video/docs/references/agent-reply-reveal.md`. Compile the pure TS recipe with `tsc --target es2020 --module commonjs --strict --rootDir astrid_video --outDir preview astrid_video/extensions/reply-reveal.ts` and run `node preview/test-reply.cjs`.
