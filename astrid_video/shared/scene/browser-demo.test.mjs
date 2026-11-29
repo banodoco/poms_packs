@@ -322,3 +322,12 @@ test('modern compilation rejects missing files for initial and replacement media
   }
  }
 });
+
+test('source-only media does not require file locators in visual preflight',()=>{
+ const input=structuredClone(modern);input.workspace.seed.config.tracks.push({id:'references',label:'References',role:'source'});
+ input.workspace.seed.registry.assets.reference={type:'video/mp4',duration:2,media_id:'managed-source'};
+ input.workspace.seed.registry.assets.reference2={type:'image/png',duration:2,media_id:'managed-replacement'};
+ input.workspace.seed.config.clips.push({id:'ref',track:'references',at:0,clipType:'media',hold:2,asset:'reference'});
+ input.timeline.revisions=[{at:4,duration:1,clips:[{id:'ref',asset:'reference2'}]}];
+ assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
+});
