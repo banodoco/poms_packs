@@ -15,7 +15,7 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
- keys=('backgroundTreatment','driftSpeed','driftOpacity','showConnections','excludeObjects')
+ keys=('backgroundTreatment','driftSpeed','driftOpacity','driftGain','opaqueEntrance','showConnections','excludeObjects')
  default=options({k:m[k] for k in keys if k in m})
  w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};finished=set();pending=list(by)
  materials={id:options({**default,**{k:s[k] for k in keys if k in s}}) for id,s in by.items()}

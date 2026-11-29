@@ -13,12 +13,12 @@ def options(value=None):
         value=json.loads(os.environ.get('ASTRID_VIDEO_MATERIAL_OPTIONS','{}'))
         value={'backgroundTreatment':os.environ.get('ASTRID_VIDEO_BACKGROUND','classic'),**value}
     if not isinstance(value,dict):raise ValueError('Material options must be an object')
-    o={'backgroundTreatment':'classic','driftSpeed':1.,'driftOpacity':1.,'showConnections':True,'excludeObjects':[],**value}
+    o={'backgroundTreatment':'classic','driftSpeed':1.,'driftOpacity':1.,'driftGain':1.,'opaqueEntrance':False,'showConnections':True,'excludeObjects':[],**value}
     if o['backgroundTreatment'] not in ('classic','none','independent-drift'):raise ValueError('Unknown backgroundTreatment')
-    for k,lo,hi in [('driftSpeed',0,3),('driftOpacity',0,1)]:
+    for k,lo,hi in [('driftSpeed',0,3),('driftOpacity',0,1),('driftGain',1,3)]:
         v=o[k]
         if type(v) not in (int,float) or not math.isfinite(v) or not lo<=v<=hi:raise ValueError('Invalid '+k)
-    if type(o['showConnections']) is not bool or not isinstance(o['excludeObjects'],list) or any(not isinstance(i,str) for i in o['excludeObjects']):raise ValueError('Invalid material controls')
+    if type(o['opaqueEntrance']) is not bool or type(o['showConnections']) is not bool or not isinstance(o['excludeObjects'],list) or any(not isinstance(i,str) for i in o['excludeObjects']):raise ValueError('Invalid material controls')
     return o
 
 def enabled(value=None):return options(value)['backgroundTreatment']=='independent-drift'
@@ -127,7 +127,7 @@ def satellites(d,items,t):
     cell(d,xx+u,yy+v,size,PALETTE[(j+i)%3],sp,deep,j+i,a*(.86+.14*(i%2)))
 
 
-def background(size,items,t,opacity=1,protect_top=0):
+def background(size,items,t,opacity=1,protect_top=0,gain=1):
     """Paint a transparent rear layer from (stable id, actual pixel box) pairs.
     Direct evaluation supports arbitrary seek order and endpoint repainting.
     """
@@ -141,5 +141,7 @@ def background(size,items,t,opacity=1,protect_top=0):
     for id,(cx,cy,bw,bh,a) in valid.items():halo(d,cx,cy,bw,bh,t,.34*opacity,phase=stable_id(id))
     if opacity!=1:field_layer.putalpha(field_layer.getchannel('A').point(lambda a:round(a*opacity)))
     layer=Image.alpha_composite(field_layer,local).resize(size,Image.Resampling.NEAREST)
+    # Richer material: retain the original motion, hues, and geometry; raise alpha only.
+    if gain!=1:layer.putalpha(layer.getchannel('A').point(lambda a:min(255,round(a*gain))))
     if protect_top:ImageDraw.Draw(layer).rectangle((0,0,w,protect_top-1),fill=(0,0,0,0))
     return layer

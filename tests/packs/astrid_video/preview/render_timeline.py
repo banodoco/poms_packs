@@ -54,7 +54,7 @@ def draw(f,visible_ids=None,material=None):
   items=[(b['id'],b['box']) for b in f['blocks'] if (visible_ids is None or b['id'] in visible_ids) and (b['moving'] or b['p']<1)]
   items += [(p['id'],p['box']) for p in f['players'] if f['playerOpacity']>.05]
   items=[(i,b) for i,b in items if i not in material['excludeObjects']]
-  layer=drift.background((w,h),items,f['frame']/fps*material['driftSpeed'],opacity=material['driftOpacity'],protect_top=round(h*.14));im.paste(layer,(0,0),layer)
+  layer=drift.background((w,h),items,f['frame']/fps*material['driftSpeed'],opacity=material['driftOpacity'],gain=material['driftGain'],protect_top=round(h*.14));im.paste(layer,(0,0),layer)
  d=ImageDraw.Draw(im);margin=c['margin'];titleY=c['titleY'];sysfont=ft(11,'mono');small=ft(14);titlefont=font(min(35*k,w*.065),'serif')
  d.text((margin,titleY),c['eyebrow'],font=sysfont,fill=s['accentText']);d.text((margin,titleY+19*k),c['title'],font=titlefont,fill=s['foreground']);v=f"{f['assembled']} / {len(c['clips'])} placed" if c['mode']=='assemble' and not f['playing'] else f"{timecode(f['timelineTime'])} / {timecode(c['duration'])}";d.text((w-margin-d.textlength(v,font=sysfont),titleY+22*k),v,font=sysfont,fill=s['muted'])
  if f['playerOpacity']>0:

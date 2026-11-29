@@ -67,7 +67,7 @@ def draw(out,l,pal,material=None):
   # with an ordinary, continuous whole-card opacity transition.
   x0,y0,x1,y1=max(0,x),max(0,y),min(w,x+b['width']),min(h,y+b['height'])
   if x1>x0 and y1>y0:
-   roi=out[y0:y1,x0:x1];pixels=im[y0-y:y1-y,x0-x:x1-x];a=r['progress']
+   roi=out[y0:y1,x0:x1];pixels=im[y0-y:y1-y,x0-x:x1-x];a=1.0 if material.get('opaqueEntrance') and r['progress']>0 else r['progress']
    if a>=1:roi[:]=pixels
    elif a>0:roi[:]=cv2.addWeighted(roi,1-a,pixels,a,0)
   return
@@ -82,7 +82,7 @@ def draw_frame(f,exclude=(),material=None):
  pal=f['palette'];out=np.full((h,w,3),bgr(pal['background']),np.uint8);tile=f['tile']
  if drift.enabled(material):
   items=[(l['id'],l['box']) for l in f['layers'] if l['id'] not in exclude and l['id'] not in material['excludeObjects']]
-  layer=drift.background((w,h),items,f['frame']/fps*material['driftSpeed'],opacity=material['driftOpacity'],protect_top=round(h*.06))
+  layer=drift.background((w,h),items,f['frame']/fps*material['driftSpeed'],opacity=material['driftOpacity'],gain=material['driftGain'],protect_top=round(h*.06))
   im=Image.alpha_composite(Image.new('RGBA',(w,h),pal['background']),layer);out=cv2.cvtColor(np.asarray(im),cv2.COLOR_RGBA2BGR)
  elif drift.classic(material):tissue(out,f['back'],pal,tile)
  if not drift.classic(material) and material['showConnections']:tissue(out,f['overlay'],pal,tile) # semantic connections behind cards
@@ -99,6 +99,9 @@ def main():
  file=Path(sys.argv[1]);output=Path(sys.argv[2]);w,h,fps=(map(int,sys.argv[3:6]) if len(sys.argv)>=6 else (960,540,24));cv2.setNumThreads(1)
  AS=Path(sys.argv[6]).resolve() if len(sys.argv)>6 else AS
  ex=yaml.safe_load(file.read_text());output.parent.mkdir(parents=True,exist_ok=True)
+ if ex.get('cameraPerformance'):
+  from render_camera_performance import render_camera
+  render_camera(ex,output,AS,w,h,fps);return
  with tempfile.NamedTemporaryFile(suffix='.json',mode='w',delete=False) as tmp:
   json.dump(ex,tmp);tmpfile=tmp.name
  plan=subprocess.Popen(['node',str(PRE/'composition-plan.cjs'),tmpfile,str(w),str(h),str(fps)],stdout=subprocess.PIPE,text=True)
