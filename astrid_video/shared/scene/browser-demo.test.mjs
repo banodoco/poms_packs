@@ -313,3 +313,12 @@ test('legacy launcher rejects mixed modern cues before capture',async()=>{
   await assert.rejects(loadDemo(directory,'mixed'),/Legacy demo cannot contain modern cue playback/);
  }finally{await rm(directory,{recursive:true,force:true});}
 });
+
+test('modern compilation rejects missing files for initial and replacement media',()=>{
+ for(const [asset,pattern] of [['old',/Workspace clip a.*old.*file/],['next',/revision 1 clip a.*next.*file/]]){
+  for(const type of ['video/mp4','image/png']){
+   const input=structuredClone(modern);delete input.workspace.seed.registry.assets[asset].file;input.workspace.seed.registry.assets[asset].type=type;
+   assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),pattern);
+  }
+ }
+});

@@ -373,6 +373,7 @@ const host={
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
    if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
+   for(const lane of plan.view.lanes){try{await page.waitForFunction(key=>window.__astridImportableDemo.laneReady(key),lane,{timeout:5000});}catch(error){throw Error(`Unavailable lane ${lane} (${definition.lanes?.[lane]?.kindId}) at output ${plan.frame}`,{cause:error});}}
    await waitPresented(plan);lastFrame=plan.sourceFrame;return;
   }
   if(epoch)Object.assign(plan,sampleBrowserDemo(project,plan.frame,epoch));

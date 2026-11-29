@@ -216,6 +216,13 @@ const appDemo = {
     }
     const bounds=element.getBoundingClientRect();return bounds.width>0&&bounds.height>0;
   },
+  laneReady(key:string) {
+    if(!lanes[key])throw Error(`Unknown demo lane: ${key}`);
+    const selector=anchorSelector(`lane.${key}`);
+    return Array.from(document.querySelectorAll<HTMLElement>(selector)).some(element=>{
+      const bounds=box(element);return bounds.width>0&&bounds.height>0&&visibleElement(element);
+    });
+  },
   seek: (seconds: number) => controller().seek(seconds),
   playbackRate: (rate: number) => setPreviewPlaybackPreferences({rate}),
   applyFrame(frame: {conversation:ConversationItem[];draft:string;patch:{id:string;patch:Parameters<DemoController['applyPatch']>[1]}|null;timeline:{clips:{id:string;at:number;duration:number;asset?:string}[]}|null}) {

@@ -81,6 +81,7 @@ export function compileModernBrowserDemo(project,registry){
   check(typeof clip.id==='string'&&!ids.has(clip.id)&&trackIds.has(clip.track)&&finite(clip.at)&&clip.at>=0,'Invalid workspace clip');ids.add(clip.id);
   if(clip.asset!==undefined)check(own(assets,clip.asset),`Unknown asset ${clip.asset} for clip ${clip.id}`);
   const type=assets[clip.asset]?.type??'',kind=type.startsWith('video')?'video':type.startsWith('image')?'image':'label';
+  if(kind!=='label')check(typeof assets[clip.asset].file==='string'&&assets[clip.asset].file.trim().length>0,`Workspace clip ${clip.id}: media asset ${clip.asset} needs a file`);
   return {id:clip.id,track:clip.track,at:clip.at,duration:sourceDuration(clip),label:clip.label??clip.id,kind,...(kind==='label'?{}:{asset:clip.asset}),...(!project.timeline?.buildUp?{initiallyDocked:true}:{})};
  });
  const revisions=project.timeline?.revisions??[];
@@ -95,7 +96,11 @@ export function compileModernBrowserDemo(project,registry){
   check(ids.has(change.id),`Timeline revision ${index+1}: unknown clip ${change.id}`);
   const source=config.clips.find(clip=>clip.id===change.id);
   if(change.duration!==undefined)check(!(finite(source.hold)&&own(source,'speed')),`Timeline revision ${index+1} clip ${change.id}: hold with speed cannot be trimmed by the App patch compiler`);
-  if(change.asset!==undefined)check(own(assets,change.asset),`Timeline revision ${index+1} clip ${change.id}: unknown asset ${change.asset}`);
+  if(change.asset!==undefined){
+   check(own(assets,change.asset),`Timeline revision ${index+1} clip ${change.id}: unknown asset ${change.asset}`);
+   const asset=assets[change.asset],type=asset?.type??'';
+   if(type.startsWith('video')||type.startsWith('image'))check(typeof asset.file==='string'&&asset.file.trim().length>0,`Timeline revision ${index+1} clip ${change.id}: media asset ${change.asset} needs a file`);
+  }
  }
  const poseScript=compileBrowserPoses({fps,duration,poses:project.poses,accents:project.accents},registry);
  const chat=project.chat?compileConversation({...project.chat,fps,frames}):null;
