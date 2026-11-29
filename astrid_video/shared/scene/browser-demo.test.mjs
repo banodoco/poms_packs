@@ -277,3 +277,11 @@ test('source-only tracks are excluded from App playback extent',()=>{
  const compiled=compileModernBrowserDemo(input,poseRegistry);
  assert.equal(compiled.playback.sourceFrames,48);
 });
+
+test('modern compiled project preserves publication basenames',()=>{
+ const defaultProject=compileModernBrowserDemo(modern,poseRegistry);
+ assert.equal(defaultProject.id,'modern');assert.equal(Object.hasOwn(defaultProject,'outputFile'),false);
+ const named=compileModernBrowserDemo({...modern,outputFile:'custom-film.mp4'},poseRegistry);
+ assert.equal(named.id,'modern');assert.equal(named.outputFile,'custom-film.mp4');
+ assert.throws(()=>compileModernBrowserDemo({...modern,outputFile:'../bad.mp4'},poseRegistry),/Invalid App demo/);
+});

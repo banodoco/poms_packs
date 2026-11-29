@@ -117,7 +117,7 @@ export function compileModernBrowserDemo(project,registry){
  const playback=compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds,events:project.playback??[]});
  const firstMedia=clips.find(c=>c.asset),source={id:firstMedia?.asset??workspace.id,binding:firstMedia?.asset??workspace.id,fps:sourceFps,first:0,last:Math.max(...(bounds??[sourceFrames]))-1,rate:0};
  const beats=poseScript.poses.map((pose,index)=>{const start=index===0?0:pose.start,end=index+1<poseScript.poses.length?poseScript.poses[index+1].start:frames;return {id:`pose-${index+1}`,index,start,end,frames:end-start,move:pose.at-pose.start,view:`pose-${index+1}`,section:'',title:pose.title??'',detail:''};});
- return {kind:'modern',definition:project,fps,canvas,workspace,source,totalFrames:frames,poseScript,chat,timeline,playback,beats,actionDefaults:{}};
+ return {kind:'modern',id:project.id,...(project.outputFile===undefined?{}:{outputFile:project.outputFile}),definition:project,fps,canvas,workspace,source,totalFrames:frames,poseScript,chat,timeline,playback,beats,actionDefaults:{}};
 }
 export function sampleModernBrowserDemo(project,frame){
  let conversation=project.chat?conversationFrame(project.chat,frame):[],draft='';
