@@ -117,14 +117,13 @@ from pathlib import Path
 out=Path(sys.argv[1]);full=out/'full'
 try:
     project=json.loads((full/'compiled-project.json').read_text())
-    if project.get('kind')=='modern':
-        names=('intermediate.mkv','storyboard.png','timing-summary.json','anchors.json','ffprobe.json')
-        pairs=[(full/('.astrid-pending-'+name),full/name) for name in names]
-        pairs.extend([(full/'.astrid-pending.mp4',full/project.get('outputFile',f"{project['id']}.mp4")),(out/'smoke'/'smoke-receipt.pending.json',out/'smoke'/'smoke-receipt.json'),(full/'receipt.pending.json',full/'receipt.json')])
-        for source,target in pairs:
-            try:
-                if os.path.samefile(source,target):target.unlink()
-            except FileNotFoundError:pass
+    names=('intermediate.mkv','storyboard.png','timing-summary.json','anchors.json','ffprobe.json')
+    pairs=[(full/('.astrid-pending-'+name),full/name) for name in names]
+    pairs.extend([(full/'.astrid-pending.mp4',full/project.get('outputFile',f"{project['id']}.mp4")),(out/'smoke'/'smoke-receipt.pending.json',out/'smoke'/'smoke-receipt.json'),(full/'receipt.pending.json',full/'receipt.json')])
+    for source,target in pairs:
+        try:
+            if os.path.samefile(source,target):target.unlink()
+        except FileNotFoundError:pass
 except (OSError,ValueError,KeyError):pass
 PYROLLBACK
     fi
@@ -132,19 +131,7 @@ PYROLLBACK
     rm -f -- "$out/full/.astrid-pending.mp4" "$out/full/.astrid-pending-intermediate.mkv" \
       "$out/full/.astrid-pending-storyboard.png" "$out/full/.astrid-pending-timing-summary.json" \
       "$out/full/.astrid-pending-anchors.json" "$out/full/.astrid-pending-ffprobe.json"
-    if [[ -f $out/full/compiled-project.json ]]; then
-      local movie_name
-      movie_name=$(python3 - "$out/full/compiled-project.json" <<'PYCLEAN'
-import json, re, sys
-with open(sys.argv[1]) as file: project=json.load(file)
-if project.get('kind')=='modern': sys.exit(0)
-name=project.get('outputFile', f"{project['id']}.mp4")
-if not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.mp4', name): raise ValueError('invalid movie name')
-print(name)
-PYCLEAN
-) || movie_name=
-      if [[ -n $movie_name ]]; then rm -f -- "$out/full/$movie_name" "$out/smoke/smoke-receipt.json" "$out/full/receipt.json"; fi
-    fi
+
   fi
   if [[ $status -eq 0 && $output_owned == 1 && $mode == full ]]; then
     rm -f -- "$out/smoke/smoke-receipt.pending.json" "$out/full/receipt.pending.json" \
@@ -237,26 +224,21 @@ from pathlib import Path
 out=Path(sys.argv[1]); full=out/'full'
 p=json.loads((full/'compiled-project.json').read_text())
 movie=full/p.get('outputFile',f"{p['id']}.mp4")
-if p.get('kind')=='modern':
-    pairs=[(full/('.astrid-pending-'+name),full/name) for name in ('intermediate.mkv','storyboard.png','timing-summary.json','anchors.json','ffprobe.json')]
-    pairs.extend([(full/'.astrid-pending.mp4',movie),(out/'smoke'/'smoke-receipt.pending.json',out/'smoke'/'smoke-receipt.json'),(full/'receipt.pending.json',full/'receipt.json')])
-    published=[]
-    try:
-        for source,target in pairs:
-            stat=source.stat()
-            os.link(source,target)  # Refuse a file another writer created after the output was claimed.
-            published.append((target,stat.st_dev,stat.st_ino))
-    except BaseException:
-        for target,device,inode in published:
-            try:
-                stat=target.stat()
-                if (stat.st_dev,stat.st_ino)==(device,inode):target.unlink()
-            except FileNotFoundError:pass
-        raise
-else:
-    os.replace(full/'.astrid-pending.mp4', movie)
-    os.replace(out/'smoke'/'smoke-receipt.pending.json', out/'smoke'/'smoke-receipt.json')
-    os.replace(full/'receipt.pending.json', full/'receipt.json')
+pairs=[(full/('.astrid-pending-'+name),full/name) for name in ('intermediate.mkv','storyboard.png','timing-summary.json','anchors.json','ffprobe.json')]
+pairs.extend([(full/'.astrid-pending.mp4',movie),(out/'smoke'/'smoke-receipt.pending.json',out/'smoke'/'smoke-receipt.json'),(full/'receipt.pending.json',full/'receipt.json')])
+published=[]
+try:
+    for source,target in pairs:
+        stat=source.stat()
+        os.link(source,target)  # Refuse a file another writer created after the output was claimed.
+        published.append((target,stat.st_dev,stat.st_ino))
+except BaseException:
+    for target,device,inode in published:
+        try:
+            stat=target.stat()
+            if (stat.st_dev,stat.st_ino)==(device,inode):target.unlink()
+        except FileNotFoundError:pass
+    raise
 PYFINAL
     fi
   fi
