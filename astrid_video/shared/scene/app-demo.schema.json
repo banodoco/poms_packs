@@ -14,7 +14,7 @@
     },
     "outputFile": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^[a-z0-9][a-z0-9-]*\\.mp4$"
     },
     "fps": {
       "type": "integer",
@@ -57,10 +57,7 @@
       }
     },
     "lanes": {
-      "type": "object",
-      "additionalProperties": {
-        "$ref": "#/$defs/lane"
-      }
+      "type": "object"
     },
     "previews": {
       "type": "array",
@@ -137,6 +134,13 @@
         "$ref": "#/$defs/beat"
       },
       "minItems": 1
+    },
+    "deviceScaleFactor": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "prototypes": {
+      "$ref": "#/$defs/prototype"
     }
   },
   "required": [
@@ -151,7 +155,8 @@
     {
       "required": [
         "duration",
-        "poses"
+        "poses",
+        "panels"
       ],
       "not": {
         "anyOf": [
@@ -169,8 +174,21 @@
             "required": [
               "source"
             ]
+          },
+          {
+            "required": [
+              "prototypes"
+            ]
           }
         ]
+      },
+      "properties": {
+        "lanes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/lane"
+          }
+        }
       }
     },
     {
@@ -213,6 +231,14 @@
             ]
           }
         ]
+      },
+      "properties": {
+        "lanes": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/legacyLane"
+          }
+        }
       }
     }
   ],
@@ -273,6 +299,19 @@
             "timelineId",
             "timelineName",
             "seed"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "archive": {
+              "type": "string",
+              "pattern": "^.+\\.astrid$"
+            }
+          },
+          "required": [
+            "archive"
           ],
           "additionalProperties": false
         }
@@ -816,7 +855,20 @@
       "required": [
         "kindId"
       ],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "transcript"
+          ]
+        },
+        {
+          "required": [
+            "schemaRef",
+            "items"
+          ]
+        }
+      ]
     },
     "source": {
       "type": "object",
@@ -853,6 +905,136 @@
         "first",
         "last",
         "rate"
+      ],
+      "additionalProperties": false
+    },
+    "legacyLane": {
+      "type": "object",
+      "properties": {
+        "kindId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transcript": {
+          "const": true
+        },
+        "schemaRef": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "description": "App-owned DataKindSourceItem."
+          }
+        },
+        "shape": {
+          "enum": [
+            "point",
+            "interval"
+          ]
+        }
+      },
+      "required": [
+        "kindId"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "transcript"
+          ]
+        },
+        {
+          "required": [
+            "schemaRef",
+            "items"
+          ]
+        }
+      ]
+    },
+    "prototype": {
+      "type": "object",
+      "properties": {
+        "extensionId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "looksPanelId": {
+          "type": "string",
+          "minLength": 1
+        },
+        "looks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "filter": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "filter"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "cottageTrack": {
+          "type": "object",
+          "properties": {
+            "width": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "boxes": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "items": false,
+                "minItems": 5,
+                "maxItems": 5
+              }
+            }
+          },
+          "required": [
+            "width",
+            "height",
+            "boxes"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "extensionId",
+        "looksPanelId",
+        "looks",
+        "cottageTrack"
       ],
       "additionalProperties": false
     }
