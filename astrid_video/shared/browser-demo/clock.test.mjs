@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {resolve,join} from 'node:path';
-import {installSteppedClock,pinAnimations,trackFrameBirths,stepChildFrames,STEPPED_WALL_TIME} from './capture.mjs';
+import {installSteppedClock,pinAnimations,freezeAnimationTimeline,trackFrameBirths,stepChildFrames,STEPPED_WALL_TIME} from './capture.mjs';
 import {elapsedSourceFrames,PLAYER_CLOCK_ORIGIN} from '../scene/browser-demo.mjs';
 
 const app = process.env.ASTRID_APP_CHECKOUT;
@@ -186,7 +186,7 @@ test('modern pins freeze a no-fill transition during the host UI settling waits'
    await page.context().addInitScript(installSteppedClock,{origin:PLAYER_CLOCK_ORIGIN,wall:STEPPED_WALL_TIME});
    await page.goto('about:blank');
    await page.setContent(`<style>.box {width:100px;transition:width 200ms linear} .box.on {width:300px}</style><div class="box"></div>`);
-   await protocol.send('Animation.enable');await protocol.send('Animation.setPlaybackRate',{playbackRate:0});
+   await freezeAnimationTimeline(protocol);
    await page.clock.pauseAt(STEPPED_WALL_TIME);await page.evaluate(()=>{window.__astridSteppedClock.lock();window.__astridSteppedClock.step(2000)});
    await pinAnimations(page,2000,{preserveEpoch:true});
    await page.evaluate(()=>{const box=document.querySelector('.box');getComputedStyle(box).width;box.classList.add('on')});

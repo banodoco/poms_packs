@@ -135,6 +135,12 @@ export async function stepChildFrames(page,time,births) {
  for(const frame of page.frames().slice(1))await evaluateLiveFrame(frame,async ({time,birth})=>{if(!window.__astridSteppedClock)throw Error('Stepped clock not installed');await window.__astridSteppedClock.ready();window.__astridSteppedClock.step(time,birth)},()=>({time,birth:births.get(frame)??time}));
 }
 
+/** Freeze Chromium's native animation timeline during wall-time readiness waits. */
+export async function freezeAnimationTimeline(protocol) {
+ await protocol.send('Animation.enable');
+ await protocol.send('Animation.setPlaybackRate',{playbackRate:0});
+}
+
 /** Pin CSS and Web Animations in every live frame, including same-origin frames. */
 export async function pinAnimations(page, time, {preserveEpoch=false}={}) {
  for (const frame of page.frames()) await evaluateLiveFrame(frame, ({time,preserveEpoch}) => {
@@ -506,10 +512,7 @@ try{
  await waitPreload(project.source.first);
  // Native CSS/WAAPI timelines otherwise run during the host's wall-time
  // readiness waits, allowing short animations to finish before observation.
- if(project.kind==='modern'){
-  await protocol.send('Animation.enable');
-  await protocol.send('Animation.setPlaybackRate',{playbackRate:0});
- }
+ if(project.kind==='modern')await freezeAnimationTimeline(protocol);
  await page.clock.pauseAt(STEPPED_WALL_TIME);
  await page.evaluate(()=>window.__astridSteppedClock.lock());
  if(project.source.rate>0)await call('play');
