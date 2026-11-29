@@ -35,6 +35,11 @@ assert tuple(px[round(ap.cy), round(ap.cx)]) == (237, 107, 35)            # thro
 assert tuple(px[round(ap.cy), 95]) == (237, 107, 35)                      # outside the left edge (tail)
 assert tuple(px[round(ap.cy), 101]) == (247, 244, 237)                    # hidden by the panel strip
 
+# A contained resident shows nothing past the panel edge, only through the hole.
+out, _ = ui.compose(frame, ui.contain(placed, panel), occ, ui.recess((W, H), ap), ap)
+px = np.array(out.convert("RGB"))
+assert tuple(px[round(ap.cy), 95]) == (247, 244, 237) and tuple(px[round(ap.cy), round(ap.cx)]) == (237, 107, 35)
+
 # Landmark placement puts the landmark exactly on the target at any scale.
 cell = Image.new("RGBA", (96, 88), (0, 0, 0, 0)); cell.putpixel((70, 40), (0, 0, 0, 255))
 for scale in (1.0, 1.3, 1.81):

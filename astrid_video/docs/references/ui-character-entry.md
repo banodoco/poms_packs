@@ -19,9 +19,13 @@ Back to front: background frame → `recess` (back wall of the opening) → one 
 - `scale_ramp(s0, s1, t0, t1, t)` interpolates a deliberate size change over the leap and is exactly `s1` after arrival.
 - On arrival, swap only through approved settle frames pinned at the same landmark. Then hold the resident pose in the panel's own media, so it stays attached through later camera moves.
 
+## Containing the resident
+
+`contain(placed, box)` clears every actor pixel outside the panel box. Apply it from the settled frame onward, including in any baked panel clip, so a settled performer shows only through the opening.
+
 ## Avatar click
 
-`badge(size, aperture, icon, since, scale)` resolves the resident performer into its proper avatar. It returns a `cover` layer (the icon clipped to the opening, with a short pop) and an `over` layer (rim flash and square pixel sparks), both passed to `compose`. The actor stays drawn behind the panel, so a tail past the panel edge remains visible after the click. Use nearest-neighbour icon scales of 1x or 0.5x (for example the 32 px app favicon in a 30 px chat socket, or 16 px in a terminal header). Pair it with a soft click in the mix.
+`badge(size, aperture, icon, since, scale)` resolves the resident performer into its proper avatar. It returns a `cover` layer (the icon clipped to the opening, with a short pop) and an `over` layer (rim flash and square pixel sparks), both passed to `compose`. The actor stays drawn behind the panel, contained by `contain`, so nothing shows past the edge after the click. Use nearest-neighbour icon scales of 1x or 0.5x (for example the 32 px app favicon in a 30 px chat socket, or 16 px in a terminal header). Pair it with a soft click in the mix.
 
 ## Audit
 

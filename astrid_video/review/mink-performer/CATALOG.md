@@ -14,7 +14,7 @@ Reuse first, then adapt, then generate (see the creating-mink-animations skill).
 | `v31/lift` | approved | 7 | left | conjuring / bringing something in | timed just before a card or input appears |  |
 | `v31/point-up` | approved | 8 | left | pointing out; 'aha' | play once and hold the last frame on a target or idea | looping the point |
 | `v31/run` | approved | 11 | right | travel | editorial cuts; byte-identical to native/run content |  |
-| `v31/settle` | approved | 3 | right | landing; tucking into a UI opening | frame 0 stretched landing, frame 1 crouch (resident avatar pose, tail can peek past a panel edge) |  |
+| `v31/settle` | approved | 3 | right | landing; tucking into a UI opening | frame 0 stretched landing; frame 1 crouch as the resident avatar pose behind a UI opening (contain it to the panel: no tail past the edge) |  |
 | `v35/startle` | candidate | 1 | left | surprise; springing back | arched-back recoil when the problem appears; add a procedural hop (up and back, landing where it started) and the alert pictogram | holding longer than ~0.6 s |
 | `v35/panic` | candidate | 1 | left | overwhelmed; cowering | flat low cower with paws over the head while too much is happening; add a 1 px shake, short startle flinches on big moments, and the sweat pictogram | after the turn of the story |
 | `v35/thinking` | candidate | 1 | left | considering; 'leave it with me' | the pivot before the solution; enter through v31/settle frame 1 for two frames; add think1-3 one by one | as a generic idle |

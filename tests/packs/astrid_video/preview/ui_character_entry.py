@@ -139,6 +139,19 @@ def place(cell: Image.Image, landmark: tuple[float, float], target: tuple[float,
     return im, (round(target[0] - landmark[0] * sx), round(target[1] - landmark[1] * sy))
 
 
+def contain(placed: tuple[Image.Image, tuple[int, int]], box: dict) -> tuple[Image.Image, tuple[int, int]]:
+    """Keep a resident performer wholly inside a panel: clear every actor pixel outside
+    ``box`` (pixels). Once settled behind a panel, the actor is then only ever seen
+    through the panel's own opening (no stray tail or paw past the edge)."""
+    im, (x, y) = placed
+    a = np.array(im)
+    bx, by, bw, bh = (round(box[k]) for k in ('x', 'y', 'width', 'height'))
+    yy, xx = np.mgrid[0:im.height, 0:im.width]
+    outside = (xx + x < bx) | (xx + x >= bx + bw) | (yy + y < by) | (yy + y >= by + bh)
+    a[outside, 3] = 0
+    return Image.fromarray(a, 'RGBA'), (x, y)
+
+
 def landmark_world(anchor_world: tuple[float, float], anchor_src: tuple[float, float],
                    landmark_src: tuple[float, float], scale: float) -> tuple[float, float]:
     """Where a landmark sits when the cell is placed by another anchor (e.g. a foot

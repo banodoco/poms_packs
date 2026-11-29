@@ -132,7 +132,7 @@
    "sourceFacing": "right",
    "status": "approved",
    "meaning": "landing; tucking into a UI opening",
-   "use": "frame 0 stretched landing, frame 1 crouch (resident avatar pose, tail can peek past a panel edge)",
+   "use": "frame 0 stretched landing; frame 1 crouch as the resident avatar pose behind a UI opening (contain it to the panel: no tail past the edge)",
    "landmarks": "review/mink-performer/v31/head-landmarks.json",
    "usedIn": [
     "Into the Minkhole v34-v35 chat and terminal avatars"
