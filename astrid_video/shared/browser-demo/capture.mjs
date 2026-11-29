@@ -9,11 +9,12 @@ import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,
 // Installed before document scripts. The sandbox owns its clock independently of the
 // parent, including when an opaque frame is created after capture has paused.
 export const WAITING_ACTION_LIMIT = 'A waiting action state is not supported by the first cue set; it needs an App presentation change.';
+export const ANIMATION_CONTROL_LIMIT = 'Animations created by timers between sampled frames can start up to one frame late. An initially paused animation remains frozen if later played. Arbitrary animation controls during capture are not supported.';
 export const SCRIPTED_CHAT_LIMIT = 'The conversation is scripted and director-authored; live assistant or tool outcomes were not reproduced. Real-App chat comparison unavailable (local Runtime chat returns 503 without external model activity).';
 export function captureLimitsFor(kind,{scriptedChat=false}={}){
  const limits=['First-frame cover startup is intermittent: 0/10 failures in the controlled 959ff51 full-capture set; a prior failure was Preload readiness failed at source frame 10 with an opaque cover.', 'Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
  if(kind==='modern'&&scriptedChat)limits.push(SCRIPTED_CHAT_LIMIT);
- if(kind==='modern')limits.push(WAITING_ACTION_LIMIT, 'Archives support one transcript source per asset; multiple sources are rejected.', 'frame-overlay and end-spanning-layer are rejected because their nested media lacks readiness markers.', 'Standalone slide-up, fade, fade-up, scale-in, slide-left and type-on animations are rejected because of App registry render errors.');
+ if(kind==='modern')limits.push(WAITING_ACTION_LIMIT, ANIMATION_CONTROL_LIMIT, 'Archives support one transcript source per asset; multiple sources are rejected.', 'frame-overlay and end-spanning-layer are rejected because their nested media lacks readiness markers.', 'Standalone slide-up, fade, fade-up, scale-in, slide-left and type-on animations are rejected because of App registry render errors.');
  return limits;
 }
 export function classifyPreloadError(error,frame){
@@ -135,11 +136,27 @@ export async function stepChildFrames(page,time,births) {
  for(const frame of page.frames().slice(1))await evaluateLiveFrame(frame,async ({time,birth})=>{if(!window.__astridSteppedClock)throw Error('Stepped clock not installed');await window.__astridSteppedClock.ready();window.__astridSteppedClock.step(time,birth)},()=>({time,birth:births.get(frame)??time}));
 }
 
+/** Freeze Chromium's native animation timeline during wall-time readiness waits. */
+export async function freezeAnimationTimeline(protocol) {
+ await protocol.send('Animation.enable');
+ await protocol.send('Animation.setPlaybackRate',{playbackRate:0});
+}
+
 /** Pin CSS and Web Animations in every live frame, including same-origin frames. */
-export async function pinAnimations(page, time) {
- for (const frame of page.frames()) await evaluateLiveFrame(frame, value => {
-  for (const animation of document.getAnimations()) { animation.pause(); animation.currentTime = value; }
- },()=>time);
+export async function pinAnimations(page, time, {preserveEpoch=false}={}) {
+ for (const frame of page.frames()) await evaluateLiveFrame(frame, ({time,preserveEpoch}) => {
+  // Each document has its own animation identities. A newly observed animation
+  // starts at this film step; subsequent pins advance from that step.
+  const epochs = preserveEpoch ? (window.__astridAnimationEpochs ??= new WeakMap()) : null;
+  for (const animation of document.getAnimations()) {
+   if (epochs && !epochs.has(animation)) epochs.set(animation,{
+    time, initial: animation.playState === 'paused' || animation.playbackRate === 0 ? (animation.currentTime ?? 0) : 0,
+    frozen: animation.playState === 'paused' || animation.playbackRate === 0, rate: animation.playbackRate,
+   });
+   const epoch = epochs?.get(animation);
+   animation.pause(); animation.currentTime = epoch ? epoch.initial + (epoch.frozen ? 0 : (time-epoch.time)*epoch.rate) : time;
+  }
+ },()=>({time,preserveEpoch}));
 }
 
 async function legacyMain() {
@@ -361,7 +378,7 @@ const advance=async frame=>{
  if(delta)await page.clock.runFor(delta);
  await page.evaluate(time=>window.__astridSteppedClock.step(time),frame*1000/project.fps);
  await stepChildFrames(page,frame*1000/project.fps,frameBirth);
- await pinAnimations(page,frame*1000/project.fps);
+ await pinAnimations(page,frame*1000/project.fps,{preserveEpoch:project.kind==='modern'});
  lastOutput=frame;
 };
 const waitPresented=async plan=>{
@@ -391,7 +408,9 @@ const host={
    if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
    if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
    if(plan.pose.pose)for(const lane of plan.view.lanes){try{await page.waitForFunction(key=>window.__astridImportableDemo.laneReady(key),lane,{timeout:5000});}catch(error){throw Error(`Unavailable lane ${lane} (${definition.lanes?.[lane]?.kindId}) at output ${plan.frame}`,{cause:error});}}
-   await waitPresented(plan);lastFrame=plan.sourceFrame;return;
+   await waitPresented(plan);
+   await pinAnimations(page,plan.frame*1000/project.fps,{preserveEpoch:true});
+   lastFrame=plan.sourceFrame;return;
   }
   if(epoch)Object.assign(plan,sampleBrowserDemo(project,plan.frame,epoch));
   const interaction=plan.beat.interaction?interactions[plan.beat.interaction]:undefined;
@@ -458,6 +477,7 @@ const host={
   await call('paint',plan.view.preview,plan.actions,plan.sourceFrame);
   await call('focus',focus);await settle();
   await waitPresented(plan);
+  if(project.kind==='modern')await pinAnimations(page,plan.frame*1000/project.fps,{preserveEpoch:true});
   await assertNoUnsupported();
   await page.screenshot({path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.png'),type:'png'});
   if(plan.local===Math.floor(plan.beat.frames/2)){await assertNoUnsupported();await page.screenshot({path:join(out,plan.beat.id+'.png')});}
@@ -491,6 +511,9 @@ try{
  }
  await call('seek',project.source.first/project.source.fps);
  await waitPreload(project.source.first);
+ // Native CSS/WAAPI timelines otherwise run during the host's wall-time
+ // readiness waits, allowing short animations to finish before observation.
+ if(project.kind==='modern')await freezeAnimationTimeline(protocol);
  await page.clock.pauseAt(STEPPED_WALL_TIME);
  await page.evaluate(()=>window.__astridSteppedClock.lock());
  if(project.source.rate>0)await call('play');

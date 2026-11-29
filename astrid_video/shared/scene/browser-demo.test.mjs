@@ -1,4 +1,4 @@
-import {captureLimitsFor,WAITING_ACTION_LIMIT,SCRIPTED_CHAT_LIMIT} from '../browser-demo/capture.mjs';
+import {captureLimitsFor,WAITING_ACTION_LIMIT,SCRIPTED_CHAT_LIMIT,ANIMATION_CONTROL_LIMIT} from '../browser-demo/capture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compileTimeline,timelineFrame} from '../timeline/model.ts';
@@ -276,6 +276,12 @@ test('modern capture receipts include the waiting-action limitation',()=>{
  assert.match(SCRIPTED_CHAT_LIMIT,/scripted and director-authored.*live assistant or tool outcomes were not reproduced.*chat comparison unavailable.*503/i);
  assert.equal(captureLimitsFor('modern').includes(SCRIPTED_CHAT_LIMIT),false);
  assert.equal(captureLimitsFor(undefined,{scriptedChat:true}).includes(SCRIPTED_CHAT_LIMIT),false);
+});
+
+test('modern receipts disclose animation control limitations',()=>{
+ assert.ok(captureLimitsFor('modern').includes(ANIMATION_CONTROL_LIMIT));
+ assert.match(ANIMATION_CONTROL_LIMIT,/one frame late.*initially paused.*later played.*Arbitrary animation controls/i);
+ assert.equal(captureLimitsFor(undefined).includes(ANIMATION_CONTROL_LIMIT),false);
 });
 
 test('authored speed on a hold is rejected only where App would drop it',()=>{

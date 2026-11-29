@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {resolve,join} from 'node:path';
-import {installSteppedClock,pinAnimations,trackFrameBirths,stepChildFrames,STEPPED_WALL_TIME} from './capture.mjs';
+import {installSteppedClock,pinAnimations,freezeAnimationTimeline,trackFrameBirths,stepChildFrames,STEPPED_WALL_TIME} from './capture.mjs';
 import {elapsedSourceFrames,PLAYER_CLOCK_ORIGIN} from '../scene/browser-demo.mjs';
 
 const app = process.env.ASTRID_APP_CHECKOUT;
@@ -138,5 +138,66 @@ test('opaque child preserves Date, callback receivers and same-frame RAF cancell
   assert.deepEqual(await frame.evaluate(()=>({events:window.__events,args:window.__args,unsafe:window.__unsafeExecuted??false,unsafeBeforePolicy:window.__unsafeBeforePolicy??false})),{events:['timer-window','interval-window','raf-window','other-raf'],args:['argument'],unsafe:false,unsafeBeforePolicy:false});
   time=100;await stepChildFrames(page,time,births);
   assert.deepEqual(await frame.evaluate(()=>window.__events),['timer-window','interval-window','raf-window','other-raf','interval-window','next-raf']);
+ } finally {await browser.close()}
+});
+
+test('modern animation pins preserve the film step where late keyframes and transitions appear', async () => {
+ const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER||'chrome',headless:true});
+ try {
+  for(let run=0;run<3;run++){
+   const page=await browser.newPage();
+   await page.setContent(`<style>@keyframes fade {from {opacity:0} to {opacity:1}} .key.on {animation:fade 300ms linear both} .transition {opacity:0;transition:opacity 300ms linear} .transition.on {opacity:1}</style><div class="key"></div><div class="transition"></div>`);
+   await pinAnimations(page,2000,{preserveEpoch:true});
+   await page.evaluate(()=>{const transition=document.querySelector('.transition');getComputedStyle(transition).opacity;document.querySelector('.key').classList.add('on');transition.classList.add('on');getComputedStyle(transition).opacity;});
+   const sample=async time=>{
+    await pinAnimations(page,time,{preserveEpoch:true});
+    return page.evaluate(()=>[...document.querySelectorAll('.key,.transition')].map(element=>Number(getComputedStyle(element).opacity)));
+   };
+   for(const [time,expected] of [[2000,0],[2042,0.14],[2300,1]]){
+    const values=await sample(time);
+    for(const value of values)assert.ok(Math.abs(value-expected)<0.01,`run ${run} at ${time}: ${values}`);
+   }
+   await page.close();
+  }
+ } finally {await browser.close()}
+});
+
+test('modern animation pins keep paused CSS and positioned rate-zero Web Animations frozen', async () => {
+ const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER||'chrome',headless:true});
+ try {
+  const page=await browser.newPage();
+  await page.setContent(`<style>@keyframes fade {from {opacity:0} to {opacity:1}} .paused {animation:fade 300ms linear both paused}</style><div class="paused"></div><div class="zero"></div>`);
+  await page.evaluate(()=>{const a=document.querySelector('.zero').animate([{opacity:0},{opacity:1}],{duration:300,fill:'both'});a.playbackRate=0;a.currentTime=120;});
+  for(const time of [2000,2042,2300]){
+   await pinAnimations(page,time,{preserveEpoch:true});
+   const values=await page.evaluate(()=>[...document.querySelectorAll('.paused,.zero')].map(element=>Number(getComputedStyle(element).opacity)));
+   assert.ok(Math.abs(values[0])<0.001 && Math.abs(values[1]-.4)<0.001,`at ${time}: ${values}`);
+  }
+ } finally {await browser.close()}
+});
+
+test('modern pins freeze a no-fill transition during the host UI settling waits', async () => {
+ const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER||'chrome',headless:true});
+ try {
+  for(let run=0;run<2;run++){
+   const page=await browser.newPage();
+   const protocol=await page.context().newCDPSession(page);
+   await page.clock.install({time:STEPPED_WALL_TIME-10000});
+   await page.context().addInitScript(installSteppedClock,{origin:PLAYER_CLOCK_ORIGIN,wall:STEPPED_WALL_TIME});
+   await page.goto('about:blank');
+   await page.setContent(`<style>.box {width:100px;transition:width 200ms linear} .box.on {width:300px}</style><div class="box"></div>`);
+   await freezeAnimationTimeline(protocol);
+   await page.clock.pauseAt(STEPPED_WALL_TIME);await page.evaluate(()=>{window.__astridSteppedClock.lock();window.__astridSteppedClock.step(2000)});
+   await pinAnimations(page,2000,{preserveEpoch:true});
+   await page.evaluate(()=>{const box=document.querySelector('.box');getComputedStyle(box).width;box.classList.add('on')});
+   await page.evaluate(()=>window.__astridSteppedClock.step(2000));await new Promise(done=>setTimeout(done,100));
+   await page.evaluate(()=>window.__astridSteppedClock.step(2000));await new Promise(done=>setTimeout(done,100));
+   for(const [time,expected] of [[2000,100],[2042,142],[2200,300]]){
+    await pinAnimations(page,time,{preserveEpoch:true});
+    const width=await page.locator('.box').evaluate(element=>parseFloat(getComputedStyle(element).width));
+    assert.ok(Math.abs(width-expected)<1,`run ${run}, time ${time}: ${width}`);
+   }
+   await page.close();
+  }
  } finally {await browser.close()}
 });
