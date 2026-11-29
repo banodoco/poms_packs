@@ -17,8 +17,15 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  registry={'assets':{f'a{i}':{'media_id':f'sha256:{h}','type':media[i]['media_type'],'duration':1,'resolution':'320x180'} for i,h in enumerate(hashes)}}
  config={'output':{'resolution':'320x180','fps':24,'file':'out.mp4'},'tracks':[{'id':'V1','kind':'visual','label':'Video'}],'clips':[{'id':f'c{i}','track':'V1','clipType':'media','at':i,'hold':1,'asset':f'a{i}'} for i in range(2)]}
  timeline={'schema_version':1,'project_id':'p','timeline_id':'t','parent':{'name':'Loader timeline','config':config,'registry':registry}}
- def archive(path,bad=False,element=False,pinbad=False,shot=False,animation=False):
+ def archive(path,bad=False,element=False,pinbad=False,shot=False,animation=False,bad_effect=False,bad_animations=False,colour=False):
   m=copy.deepcopy(manifest);t=copy.deepcopy(timeline)
+  if colour:
+   t['parent']['config']['clips'][0]['clipType']='audio-reactive-colour'
+   m['elements']=[{'packId':'rendering','kind':'effect','id':'audio-reactive-colour','pinned':False,'revision':None}]
+  if bad_effect:t['parent']['config']['clips'][0]['effects']={'notInstalled':1}
+  if bad_animations:
+   t['parent']['config']['clips'][0]['animations']=[{'id':'ken-burns'}]
+   m['elements']=[{'packId':'','kind':'animation','id':'ken-burns','pinned':False,'revision':''}]
   if animation:
    t['parent']['config']['clips'][0]['continuous']={'type':'ken-burns'}
    m['elements']=[{'packId':'','kind':'animation','id':'ken-burns','pinned':False,'revision':''}]
@@ -29,7 +36,7 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
   with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_STORED) as z:
    z.writestr('manifest.json',json.dumps(m));z.writestr('timeline.json',json.dumps(t));z.writestr(transcript,json.dumps({'schema':'media.transcript/v1','media_id':f'sha256:{hashes[0]}','source_id':'whisper','segments':[{'start':0,'end':.5,'text':'A test'}]}))
    for i,(h,b) in enumerate(zip(hashes,blobs)):z.writestr(f'media/{h}',(bytes([b[0]^1])+b[1:]) if bad and i==0 else b)
- archive(root/'valid.astrid');archive(root/'bad.astrid',True);archive(root/'transition.astrid',element=True);archive(root/'bad-pin.astrid',element=True,pinbad=True);archive(root/'shot.astrid',shot=True);archive(root/'animation.astrid',animation=True)
+ archive(root/'valid.astrid');archive(root/'bad.astrid',True);archive(root/'transition.astrid',element=True);archive(root/'bad-pin.astrid',element=True,pinbad=True);archive(root/'shot.astrid',shot=True);archive(root/'animation.astrid',animation=True);archive(root/'bad-effect.astrid',bad_effect=True);archive(root/'bad-animations.astrid',bad_animations=True);archive(root/'colour.astrid',colour=True)
  env={**os.environ,'ASTRID_DEMO_BROWSER':os.environ.get('ASTRID_DEMO_BROWSER','chrome')}
  def call(name,mode,*args):
   return subprocess.run([str(HERE/'local.sh'),str(APP),str(root/name),mode,*map(str,args)],env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
@@ -41,8 +48,20 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  result=call('bad-pin','inspect','--timeline',root/'bad-pin.astrid');assert result.returncode and 'Unavailable pinned revision' in result.stdout,result.stdout
  result=call('animation','inspect','--timeline',root/'animation.astrid');assert result.returncode==0,result.stdout
  result=call('shot','inspect','--timeline',root/'shot.astrid');assert result.returncode and 'shots and placements' in result.stdout,result.stdout
+ result=call('colour','inspect','--timeline',root/'colour.astrid');assert result.returncode==0,result.stdout
+ result=call('bad-effect','inspect','--timeline',root/'bad-effect.astrid');assert result.returncode and 'unavailable effect notInstalled' in result.stdout,result.stdout
+ result=call('bad-animations','inspect','--timeline',root/'bad-animations.astrid');assert result.returncode and 'unsupported animations' in result.stdout,result.stdout
  result=call('image','smoke','--timeline',root/'valid.astrid','--start','1','--seconds','1');assert result.returncode==0,result.stdout
  receipt=json.loads((root/'image/smoke/smoke-receipt.json').read_text());assert any(item['sourceFrame']>=24 and any(url.endswith('.webp') for url in item['media']['images']) for item in receipt['frameAudit'])
+ fixtures=root/'fixtures';(fixtures/'home').mkdir(parents=True)
+ definition={'id':'home','title':'Home example','fps':24,'canvas':{'width':1600,'height':900},'workspace':{'example':'light-study-v1'},'panels':{'inspector':'host:properties'},'duration':1,'poses':[{'at':0,'layout':'dock','panel':'inspector','lanes':[]}]}
+ (fixtures/'home/definition.ts').write_text('export default '+json.dumps(definition)+';\n');env['ASTRID_DEMO_FIXTURES']=str(fixtures);env['ASTRID_DEMO_STEPPED_CLOCK']='1'
+ result=call('home','smoke','--demo','home');assert result.returncode==0,result.stdout
+ inline=copy.deepcopy(definition);inline['id']='bad-alias';inline['workspace']={'id':'p','projectName':'P','timelineId':'t','timelineName':'T','seed':{'config':copy.deepcopy(config),'registry':copy.deepcopy(registry)}}
+ inline['workspace']['seed']['config']['clips'][0]['element_ref']={'id':'missing','kind':'effect','revision':'sha256:x','packId':'missing'}
+ for item in inline['workspace']['seed']['registry']['assets'].values():item['file']='/astrid/light-study/passing-shapes.mp4';item.pop('media_id',None)
+ (fixtures/'bad-alias').mkdir();(fixtures/'bad-alias/definition.ts').write_text('export default '+json.dumps(inline)+';\n')
+ result=call('bad-alias','inspect','--demo','bad-alias');assert result.returncode and 'unsupported element_ref' in result.stdout,result.stdout
  result=call('boundary','full','--timeline',root/'valid.astrid','--start','.8','--seconds','.4');assert result.returncode==0,result.stdout
  full=json.loads((root/'boundary/full/receipt.json').read_text());records=full['records'];assert records[0]['sourceFrame']<24<=records[-1]['sourceFrame']
  first=Image.open(root/'boundary/full/frames/00000.png').convert('RGB').getpixel((400,250));last=Image.open(root/'boundary/full/frames'/f'{len(records)-1:05}.png').convert('RGB').getpixel((400,250))

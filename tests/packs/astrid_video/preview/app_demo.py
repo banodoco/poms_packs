@@ -29,9 +29,18 @@ def definition(directory):
     return json.loads(subprocess.check_output(['node','--experimental-strip-types','--input-type=module','-e',script,str(directory/'definition.ts')],text=True))
 
 
+def capture_environment(app):
+    bundled=(Path(app)/'vendor/astrid-browser').resolve()
+    if not (bundled/'astrid').is_dir():raise ValueError('App demo cache requires the bundled Astrid browser source')
+    for key in ('ASTRID_CHECKOUT','ASTRID_PUBLIC_CHECKOUT'):
+        value=os.environ.get(key,'').strip()
+        if value and Path(value).resolve()!=bundled:raise ValueError(f'{key} must select the App bundled Astrid browser source for cached capture')
+    return {**os.environ,'ASTRID_CHECKOUT':str(bundled),'ASTRID_PUBLIC_CHECKOUT':str(bundled)}
+
 def cache_identity(app,fixtures,demo):
     """Include authored fixture files, resolved workspace bytes and both commits."""
     app,fixtures=Path(app).resolve(),Path(fixtures).resolve()
+    base_env=capture_environment(app)
     if subprocess.check_output(['git','status','--porcelain','--untracked-files=no'],cwd=app,text=True).strip():raise ValueError('App checkout has uncommitted changes; cache requires an exact App commit')
     if not demo or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789-' for c in demo):raise ValueError('Invalid demo id')
     directory=fixtures/demo
@@ -42,7 +51,7 @@ def cache_identity(app,fixtures,demo):
     assets={}
     workspace=spec.get('workspace',{})
     if 'seed' not in workspace:
-        env={**os.environ,'ASTRID_DEMO_FIXTURES':str(fixtures),'ASTRID_DEMO_INSPECT_WORKSPACE':'1'}
+        env={**base_env,'ASTRID_DEMO_FIXTURES':str(fixtures),'ASTRID_DEMO_INSPECT_WORKSPACE':'1'}
         with tempfile.TemporaryDirectory(prefix='astrid-inspect-') as output:
             app_lock=os.open(app,os.O_RDONLY)
             try:
@@ -112,7 +121,7 @@ def capture_cached(app,fixtures,demo,cache_root):
         try:
             shutil.copytree(fixtures/demo,frozen/demo)
             if cache_identity(app,frozen,demo)[:2]!=(key,identity):raise ValueError('App demo inputs changed while staging')
-            env={**os.environ,'ASTRID_DEMO_FIXTURES':str(frozen),'ASTRID_DEMO_STEPPED_CLOCK':'1'}
+            env={**capture_environment(app),'ASTRID_DEMO_FIXTURES':str(frozen),'ASTRID_DEMO_STEPPED_CLOCK':'1'}
             app_lock=os.open(app,os.O_RDONLY)
             try:
                 fcntl.flock(app_lock,fcntl.LOCK_EX)
