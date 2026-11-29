@@ -3,7 +3,7 @@ import {writeFile,mkdir} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
-import {checkoutCommit,packRoot,loadDemo,createRegistry} from './plan.mjs';
+import {checkoutCommit,packRoot,loadDemo,createRegistry,assertAppContract} from './plan.mjs';
 import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,PLAYER_CLOCK_ORIGIN} from '../scene/browser-demo.mjs';
 // Installed before document scripts. The sandbox owns its clock independently of the
 // parent, including when an opaque frame is created after capture has paused.
@@ -140,6 +140,7 @@ const [appArg,definitionDir,outArg,mode='smoke']=process.argv.slice(2);
 if(!appArg||!definitionDir||!outArg||!['smoke','full'].includes(mode))throw Error('Usage: capture.mjs APP DEMO_DIRECTORY OUTPUT smoke|full');
 const [app,out]=[appArg,outArg].map(p=>resolve(p));
 const appCommit=checkoutCommit(app);
+assertAppContract(app,appCommit);
 const packCommit=checkoutCommit(packRoot);
 const {chromium}=createRequire(join(app,'package.json'))('@playwright/test');
 const demoUrl=new URL(process.env.ASTRID_DEMO_URL);
@@ -226,8 +227,10 @@ try{
  }
  await page.goto(demoUrl.href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__astridImportableDemo?.ready(),null,{timeout:120000});
- const mountedDemo=await page.evaluate(()=>window.__astridImportableDemo.demoId);
- if(mountedDemo!==demoId)throw Error(`Expected demo ${demoId}, got ${mountedDemo}`);
+ const mounted=await page.evaluate(()=>({id:window.__astridImportableDemo.demoId,contract:window.__astridImportableDemo.contract,captureSupported:window.__astridImportableDemo.captureSupported?.() ?? null}));
+ if(mounted.id!==demoId)throw Error(`Expected demo ${demoId}, got ${mounted.id}`);
+ const methods=['ready','setView','applyPatch','play','pause','seek','selectClip','focus','currentTime'];
+ if((mounted.contract&&(mounted.contract.version!==1||!methods.every(method=>mounted.contract.methods?.includes(method))))||(project.kind==='modern'&&!mounted.captureSupported))throw Error(`Unsupported App demo contract at ${appCommit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
  await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,theme==='dark',{timeout:5000});
  await page.waitForFunction(()=>document.fonts.status==='loaded');
  if(mode==='smoke'){
@@ -259,6 +262,7 @@ const [appArg,definitionDir,outArg,mode='smoke']=process.argv.slice(2);
 if(!appArg||!definitionDir||!outArg||!['smoke','full'].includes(mode))throw Error('Usage: capture.mjs APP DEMO_DIRECTORY OUTPUT smoke|full');
 const [app,out]=[appArg,outArg].map(p=>resolve(p));
 const appCommit=checkoutCommit(app);
+assertAppContract(app,appCommit);
 const packCommit=checkoutCommit(packRoot);
 const {chromium}=createRequire(join(app,'package.json'))('@playwright/test');
 const demoUrl=new URL(process.env.ASTRID_DEMO_URL);
@@ -410,7 +414,8 @@ const host={
   await call('focus',focus);await settle();
   await waitPresented(plan);
   await assertNoUnsupported();
-  await page.screenshot({path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.jpg'),type:'jpeg',quality:92});
+  const png=project.kind==='modern';
+  await page.screenshot(png?{path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.png'),type:'png'}:{path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.jpg'),type:'jpeg',quality:92});
   if(plan.local===Math.floor(plan.beat.frames/2)){await assertNoUnsupported();await page.screenshot({path:join(out,plan.beat.id+'.png')});}
  }
 };
@@ -424,8 +429,10 @@ try{
  }
  await page.goto(demoUrl.href,{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__astridImportableDemo?.ready(),null,{timeout:120000});
- const mountedDemo=await page.evaluate(()=>window.__astridImportableDemo.demoId);
- if(mountedDemo!==demoId)throw Error(`Expected demo ${demoId}, got ${mountedDemo}`);
+ const mounted=await page.evaluate(()=>({id:window.__astridImportableDemo.demoId,contract:window.__astridImportableDemo.contract,captureSupported:window.__astridImportableDemo.captureSupported?.() ?? null}));
+ if(mounted.id!==demoId)throw Error(`Expected demo ${demoId}, got ${mounted.id}`);
+ const methods=['ready','setView','applyPatch','play','pause','seek','selectClip','focus','currentTime'];
+ if((mounted.contract&&(mounted.contract.version!==1||!methods.every(method=>mounted.contract.methods?.includes(method))))||(project.kind==='modern'&&!mounted.captureSupported))throw Error(`Unsupported App demo contract at ${appCommit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
  await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,theme==='dark',{timeout:5000});
  await page.waitForFunction(()=>document.fonts.status==='loaded');
  if(project.source.rate>0)await call('playbackRate',project.source.rate);

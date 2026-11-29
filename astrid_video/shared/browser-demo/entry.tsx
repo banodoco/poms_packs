@@ -3,7 +3,7 @@ import {ConversationPresentation, type ConversationItem} from '@/shared/componen
 import {getClipDurationInFrames, getClipTimelineDuration, secondsToFrames} from '@/tools/video-editor/lib/config-utils.ts';
 import {canonicalizeTimelinePair} from '@/tools/video-editor/lib/timeline-domain.ts';
 import {setPreviewPlaybackPreferences} from '@/tools/video-editor/components/PreviewPanel/previewPlaybackPreferences.ts';
-import {mountAstridDemo, type DemoFocus, type DemoController} from '@/app/demo/index.tsx';
+import {mountAstridDemo, contract, type DemoFocus, type DemoController} from '@/app/demo/index.tsx';
 import {ASTRID_EDITOR_EXTENSIONS} from '@astrid/packs/rendering/editor/catalog';
 import type {DataKindSourceItem} from '@astrid/editor-sdk';
 import type {DemoBrowserEffects, DemoDefinition, DemoView} from './demo-types.ts';
@@ -184,6 +184,8 @@ function decoded(frame: number) { return readiness(frame).marker; }
 
 const appDemo = {
   demoId: demo.id,
+  contract,
+  captureSupported: () => !modern || (typeof host.controller?.observePreview === 'function' && typeof host.controller?.flushPreview === 'function'),
   source,
   anchorSelector,
   ready: () => host.controller?.ready() === true,
@@ -267,12 +269,14 @@ const appDemo = {
     const player = document.querySelector(anchorSelector('player.media'));
     if (!editor || !player) throw Error('Missing native shell/player');
     const anchors: Record<string, ReturnType<typeof box>> = {};
-    for (const key of ['player.media', ...(focus === 'none' ? [] : [focus])]) {
+    const required=new Set(['player.media',...(focus==='none'?[]:[focus])]);
+    const keys=modern?[...new Set([...selectors.keys(),...required])]:[...required];
+    for (const key of keys) {
       const element = Array.from(document.querySelectorAll(anchorSelector(key))).find(candidate => {
         const bounds = box(candidate);
-        return bounds.width > 0 && bounds.height > 0;
+        return bounds.width > 0 && bounds.height > 0 && visibleElement(candidate as HTMLElement);
       });
-      if (!element) throw Error(`Missing visible native anchor: ${key}`);
+      if (!element) {if(required.has(key))throw Error(`Missing visible native anchor: ${key}`);continue;}
       anchors[key] = box(element);
     }
     const result=readiness(frame),ready=result.ready;
