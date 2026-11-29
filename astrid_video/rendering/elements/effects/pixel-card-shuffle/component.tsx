@@ -1,10 +1,10 @@
 import {useId,type CSSProperties,type ReactElement} from 'react';
 import {AbsoluteFill, Freeze, Img, OffthreadVideo, Sequence, staticFile, useCurrentFrame, useVideoConfig} from 'remotion';
-import {resolveStyle,FONTS} from '../../../../shared/style';
-import {mediaFor,boundedVideoFrame,type MediaSettings,type ResolvedMedia} from '../../../../shared/media';
-import LivingDeck from '../../../../shared/deck/living-deck';
-import {presentationFor} from '../../../../shared/deck/living-motion';
-import {DEFAULTS, crawl, getState, revealFrames, spans, type Card, type Settings, type Span} from '../../../../shared/deck/motion';
+import {resolveStyle,FONTS} from '../../../../shared/style.ts';
+import {mediaFor,boundedVideoFrame,type MediaSettings,type ResolvedMedia} from '../../../../shared/media.ts';
+import LivingDeck from '../../../../shared/deck/living-deck.tsx';
+import {presentationFor} from '../../../../shared/deck/living-motion.ts';
+import {DEFAULTS, crawl, getState, revealFrames, spans, type Card, type Settings, type Span} from '../../../../shared/deck/motion.ts';
 
 type AssetEntry={src?:string;file?:string;url?:string;type?:string};
 type Clip={id?:string;hold?:number;from?:number;to?:number;speed?:number;params?:unknown};

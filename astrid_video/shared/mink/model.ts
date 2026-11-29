@@ -1,5 +1,5 @@
-import {mix} from '../scene/primitives';
-import {ease,clamp01,type Bounds} from '../organism';
+import {mix} from '../scene/primitives.ts';
+import {ease,clamp01,type Bounds} from '../organism.ts';
 export type SpriteName='run'|'idle'|'wave'|'settle';
 export const SPRITES:Record<SpriteName,{frames:number;frameMs:number;loop:boolean}>={run:{frames:11,frameMs:70,loop:true},idle:{frames:1,frameMs:1000,loop:true},wave:{frames:10,frameMs:100,loop:true},settle:{frames:3,frameMs:90,loop:false}};
 export const CELL={width:96,height:88,anchorX:48,anchorY:80};

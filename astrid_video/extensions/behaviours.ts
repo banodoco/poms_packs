@@ -1,5 +1,5 @@
-import {swarm,tendril} from '../shared/organism';
-import type {Behaviour} from '../shared/composition/types';
+import {swarm,tendril} from '../shared/organism.ts';
+import type {Behaviour} from '../shared/composition/types.ts';
 export const BEHAVIOURS:Readonly<Record<string,Behaviour>>={
  carry:{draw:c=>swarm(c.tissue,c.box,c.frame,c.fps,c.seed,c.idSeed,c.effort,c.strength,c.movement,c.growth,c.spread,c.flow,c.effort)},
  present:{root:true,draw:c=>{

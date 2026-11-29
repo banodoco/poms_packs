@@ -1,6 +1,6 @@
 /** Hierarchy and relationship resolution for independently authored objects. */
-import {type Bounds,inBounds,ease,interpolateBounds,relativeBounds} from './primitives';
-import {objectAnchor,type Snapshot,type ObjectState} from './objects';
+import {type Bounds,inBounds,ease,interpolateBounds,relativeBounds} from './primitives.ts';
+import {objectAnchor,type Snapshot,type ObjectState} from './objects.ts';
 /** Nested local rectangles; independent visibility and content cues. All nodes
  * retain identity and may be used as anchors or relationship endpoints. */
 export type Node={id:string;parent?:string;rect:Bounds;kind:'container'|'text'|'image'|'shape';text?:string;asset?:string;fill?:string;stroke?:string;font?:'sans'|'serif'|'mono';fontSize?:number;align?:'left'|'center'|'right';visibleAt?:number;hideAt?:number;opacity?:number;variants?:{at:number;text?:string;fill?:string;opacity?:number}[];poses?:{at:number;rect:Bounds;duration?:number}[]};

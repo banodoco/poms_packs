@@ -1,1 +1,1 @@
-export {ActivityView as default} from '../../../../shared/activity/view';
+export {ActivityView as default} from '../../../../shared/activity/view.tsx';

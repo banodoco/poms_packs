@@ -1,1 +1,1 @@
-export {ContinuousSequence as default} from '../../../../shared/sequence/view';
+export {ContinuousSequence as default} from '../../../../shared/sequence/view.tsx';

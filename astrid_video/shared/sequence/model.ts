@@ -1,8 +1,8 @@
-import {clamp01 as clamp,ease as smooth,mix as lerp,interpolateBounds as mixRect} from '../scene/primitives';
+import {clamp01 as clamp,ease as smooth,mix as lerp,interpolateBounds as mixRect} from '../scene/primitives.ts';
 /** Optional continuous editorial island. Coordinates are in viewport widths/heights. */
-import {compileMink,minkFrame,CELL,SPRITES,type Cue,type Point,type PerformerSettings} from '../mink/model';
-import {resolveStyle,type ColorSettings} from '../style';
-import type {MediaSettings} from '../media';
+import {compileMink,minkFrame,CELL,SPRITES,type Cue,type Point,type PerformerSettings} from '../mink/model.ts';
+import {resolveStyle,type ColorSettings} from '../style.ts';
+import type {MediaSettings} from '../media.ts';
 export type Rect={x:number;y:number;width:number;height:number};
 export type Pose=Rect&{at:number};
 export type Panel={id:string;kind:'title'|'image'|'video';rect:Rect;poses?:Pose[];title?:string;eyebrow?:string;subtitle?:string;asset?:string;playAt?:number;sourceStart?:number;sourceEnd?:number;fit?:'contain'|'cover';z?:number;visibleAt?:number;hideAt?:number;frame?:boolean};

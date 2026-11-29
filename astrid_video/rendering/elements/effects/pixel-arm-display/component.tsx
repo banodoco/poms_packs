@@ -1,8 +1,8 @@
 import {type ReactElement} from 'react';
 import {AbsoluteFill,useVideoConfig} from 'remotion';
-import {FONTS,resolveStyle} from '../../../../shared/style';
-import LivingDeck,{type LivingParams} from '../../../../shared/deck/living-deck';
-import {armSettings} from './preset';
+import {FONTS,resolveStyle} from '../../../../shared/style.ts';
+import LivingDeck,{type LivingParams} from '../../../../shared/deck/living-deck.tsx';
+import {armSettings} from './preset.ts';
 
 type Props={clip:{hold?:number};params:unknown;fps:number};
 export default function PixelArmDisplay({clip,params:raw,fps}:Props):ReactElement{

@@ -1,7 +1,7 @@
-import {LAYOUTS} from '../../extensions/layouts';
-import {BEHAVIOURS} from '../../extensions/behaviours';
-import {ACCENTS} from '../../extensions/accents';
-import type {Composition,Compiled,Motion,Rect,ResolvedPose,Cargo,Placement} from './types';
+import {LAYOUTS} from '../../extensions/layouts.ts';
+import {BEHAVIOURS} from '../../extensions/behaviours.ts';
+import {ACCENTS} from '../../extensions/accents.ts';
+import type {Composition,Compiled,Motion,Rect,ResolvedPose,Cargo,Placement} from './types.ts';
 export const MOTION:Required<Motion>={transitionDuration:.8,transitionSpeed:1,stagger:.10,restJitter:.12,restSpeed:.55,organismFlow:1,organismIntensity:.86,organismSpread:.62,organismPixelSize:3,edgeReveal:false,randomness:.7,pixelSize:16,crawlStyle:'ragged',seed:17,direction:'bottom-to-top',compositionScale:1};
 /** Canonical public scalar controls live at the top level so Astrid's inspector can expose them.
  * Legacy v0.10 defaults remain readable. Pose and transition overrides still win. */
