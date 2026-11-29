@@ -25,7 +25,7 @@ metadata:
   role: card
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:1e628ecbe485a0e2e0fd9712583326f4db63df161cc0469d37f226cacc5de8f3
+  sourceClosureSha256: sha256:15a7d52037eb4ab113dddeaeb1845f5fb90b467c376dd9c7523bb931be2c552e
 defaults:
   theme: day
   transitionSeconds: 0.42

@@ -20,7 +20,7 @@ metadata:
   geometry:
     full_frame: true
   text: titleLines
-  sourceClosureSha256: sha256:84b7a2ef5af5c5e75d36a36ced09bfa9483630cd78fcb72067cbedd7af9379b3
+  sourceClosureSha256: sha256:fb3e277e0d935b27d9687d9f0ef472bee455558ae8ae4dd65de4cc7d853585a6
 defaults:
   theme: day
   series: ASTRID / FIELD NOTES

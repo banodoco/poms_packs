@@ -1,12 +1,12 @@
 import {useMemo,useId,type ReactElement,type CSSProperties} from 'react';
 import {AbsoluteFill,Freeze,Img,OffthreadVideo,staticFile,useCurrentFrame,useVideoConfig} from 'remotion';
-import {compile} from '../../../../shared/composition/compile';
-import {framePlan} from '../../../../shared/composition/engine';
-import type {Composition,Layer,FramePlan} from '../../../../shared/composition/types';
-import type {Cell,Tone} from '../../../../shared/organism';
-import {FONTS} from '../../../../shared/style';
-import {mediaFor,validateVideoRange,boundedVideoFrame,type MediaSettings} from '../../../../shared/media';
-import {compositionParams} from '../../../../shared/composition/defaults';
+import {compile} from '../../../../shared/composition/compile.ts';
+import {framePlan} from '../../../../shared/composition/engine.ts';
+import type {Composition,Layer,FramePlan} from '../../../../shared/composition/types.ts';
+import type {Cell,Tone} from '../../../../shared/organism.ts';
+import {FONTS} from '../../../../shared/style.ts';
+import {mediaFor,validateVideoRange,boundedVideoFrame,type MediaSettings} from '../../../../shared/media.ts';
+import {compositionParams} from '../../../../shared/composition/defaults.ts';
 const resolve=(v:string)=>/^(https?:|blob:|data:|\/)/.test(v)?v:staticFile(v);
 function TissueLayer({cells,palette,width,height}:{cells:Cell[];palette:FramePlan['palette'];width:number;height:number}):ReactElement{
  const paths:Record<Tone,string[]>={body:[],shadow:[],light:[]};const tones={body:palette.accent,shadow:palette.accentText,light:'#FFBE79'};

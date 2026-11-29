@@ -1,5 +1,5 @@
-import {hash,tendril} from '../shared/organism';
-import type {AccentFn} from '../shared/composition/types';
+import {hash,tendril} from '../shared/organism.ts';
+import type {AccentFn} from '../shared/composition/types.ts';
 const pulse:AccentFn=({tissue:t,target:b,progress:p,seed,intensity})=>{
  const energy=Math.sin(p*Math.PI)*intensity;if(energy<=0)return;
  const count=Math.round(150*energy),s=t.tile;

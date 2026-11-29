@@ -22,7 +22,7 @@ metadata:
   geometry:
     full_frame: true
   text: title
-  sourceClosureSha256: sha256:3d9528b3a34afc20c6cb10f03d549e140a9fcce380448e0b4a8f5678e4457bed
+  sourceClosureSha256: sha256:7945bdd24baba50742b4409f4b097dee5ffdf407030e66c58415ddde87a4cb10
 defaults:
   theme: day
   heading: The interconnected problems

@@ -1,6 +1,6 @@
 /** Generic identity-preserving transition over a shared scene clock. */
-import {ease,arrival,interpolateBounds} from './primitives';
-import {objectAt,type Snapshot} from './objects';
+import {ease,arrival,interpolateBounds} from './primitives.ts';
+import {objectAt,type Snapshot} from './objects.ts';
 export type Transfer={id:string;start:number;end:number;representationChange?:'label-to-card';expectedAsset?:string;clock?:'hold'|'advance'};
 export type Handoff={source:Snapshot;target:Snapshot;frames:number;objects:Transfer[];enter:string[]};
 export function validateHandoff(h:Handoff){

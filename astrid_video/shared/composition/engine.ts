@@ -1,12 +1,12 @@
-import {Tissue,nest,ease,hash,type Bounds,type Point} from '../organism';
-import {frontier} from '../organism';
-import {resolveStyle} from '../style';
-import {crawlAtProgress,clamp,type Settings} from '../deck/motion';
-import {BEHAVIOURS} from '../../extensions/behaviours';
-import {ACCENTS} from '../../extensions/accents';
-import {pixels} from './compile';
-import type {Cargo,Compiled,FramePlan,Layer,Motion,ResolvedPose,Rect} from './types';
-import {mix,interpolateBounds} from '../scene/primitives';
+import {Tissue,nest,ease,hash,type Bounds,type Point} from '../organism.ts';
+import {frontier} from '../organism.ts';
+import {resolveStyle} from '../style.ts';
+import {crawlAtProgress,clamp,type Settings} from '../deck/motion.ts';
+import {BEHAVIOURS} from '../../extensions/behaviours.ts';
+import {ACCENTS} from '../../extensions/accents.ts';
+import {pixels} from './compile.ts';
+import type {Cargo,Compiled,FramePlan,Layer,Motion,ResolvedPose,Rect} from './types.ts';
+import {mix,interpolateBounds} from '../scene/primitives.ts';
 const lerp=(a:Bounds,b:Bounds,p:number)=>interpolateBounds(a,b,p,true);
 const outside=(b:Bounds,dir:Required<Motion>['direction'],w:number,h:number,exit=false):Bounds=>{
  const pad=Math.round(Math.min(w,h)*.04),d=exit?({'left-to-right':'right-to-left','right-to-left':'left-to-right','top-to-bottom':'bottom-to-top','bottom-to-top':'top-to-bottom'} as const)[dir]:dir;

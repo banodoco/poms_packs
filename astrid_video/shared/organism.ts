@@ -1,6 +1,6 @@
 /** A small living pixel vocabulary. Every cell is on one canvas grid; all motion
  * is a pure function of frame, seed, contact geometry and the current task. */
-import {ease,clamp01,type Bounds,type Point} from "./scene/primitives";
+import {ease,clamp01,type Bounds,type Point} from "./scene/primitives.ts";
 export {ease,clamp01,type Bounds,type Point};
 export type Tone='body'|'shadow'|'light';
 export type Cell={x:number;y:number;width:number;height:number;tone:Tone};
@@ -11,7 +11,10 @@ export const hash=(a:number,b:number,c:number)=>{
 /** A tile map merges overlapping organic forms without accidental opacity stacking. */
 export class Tissue {
   private cells=new Map<string,Cell>();
-  constructor(readonly tile:number,readonly width:number,readonly height:number){}
+  readonly tile:number;
+  readonly width:number;
+  readonly height:number;
+  constructor(tile:number,width:number,height:number){this.tile=tile;this.width=width;this.height=height;}
   add(x:number,y:number,tone:Tone='body'){
     x=Math.round(x/this.tile)*this.tile||0;y=Math.round(y/this.tile)*this.tile||0;
     // Preserve genuine squares. Whole cells outside the safe viewport are omitted.

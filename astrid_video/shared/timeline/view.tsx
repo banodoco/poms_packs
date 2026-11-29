@@ -1,9 +1,9 @@
 import {useMemo,type ReactElement,type CSSProperties} from 'react';
 import {AbsoluteFill,Freeze,Img,OffthreadVideo,staticFile,useCurrentFrame,useVideoConfig} from 'remotion';
-import {compileTimeline,timelineFrame,formatTime,type Settings,type Mode,type TimelineFrame} from './model';
-import {FONTS} from '../style';
-import {mediaFor,validateVideoRange,type MediaSettings} from '../media';
-import {ease,type Bounds,type Tone} from '../organism';
+import {compileTimeline,timelineFrame,formatTime,type Settings,type Mode,type TimelineFrame} from './model.ts';
+import {FONTS} from '../style.ts';
+import {mediaFor,validateVideoRange,type MediaSettings} from '../media.ts';
+import {ease,type Bounds,type Tone} from '../organism.ts';
 const position=(b:Bounds):CSSProperties=>({position:'absolute',left:b.x,top:b.y,width:b.width,height:b.height});
 const resolved=(v:string)=>/^(https?:|blob:|data:|\/)/.test(v)?v:staticFile(v);
 export function Media({slot,kind,frame,settings,fps,fit='cover'}:{slot:string;kind:'image'|'video';frame:number;settings:MediaSettings;fps:number;fit?:'cover'|'contain'}):ReactElement{
