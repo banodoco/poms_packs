@@ -1,5 +1,5 @@
 Copy this directory to an empty project directory, generate a silent two-second
-soundtrack, and render with an App checkout at the demo contract commit:
+soundtrack, and render with the paired App checkout from the [App Demo quickstart](../../../../../../astrid_video/docs/references/app-demo.md#run-a-capture).
 
 ```sh
 cp -R tests/packs/astrid_video/preview/examples/app-demo-project "$OUT"

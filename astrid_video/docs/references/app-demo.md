@@ -4,7 +4,7 @@ Film a task in the real Astrid editor. A local Chromium session mounts one App w
 
 ## Run a capture
 
-Start in the `poms_packs` source checkout. Use Node 22.16+, Python 3 with Pillow 10.1+, FFmpeg with libx264 and FFV1, ffprobe, and fontconfig. Use an Astrid App source checkout at `e895952e7e2b1b90701d8d50096c4bbc2ea474b8`, the verified App revision. The launcher checks demo contract version 1 and the required controller methods before starting Vite. Allow space for the full-density PNG frames.
+Start in the `poms_packs` source checkout. Use Node 22.16+, Python 3 with Pillow 10.1+, FFmpeg with libx264 and FFV1, ffprobe, and fontconfig. Use the paired Astrid App revision `9b21e3308854df9c156adaf758fba5b788af5d43` for this quickstart. All demos require the version 1 App controller contract. Modern captures also require preview observation, edit delivery and the patch audit introduced at `1d4e0fc5a2ae2a02630b15bca131a30663cf44fd`. Legacy `views`/`beats` fixtures can still use the earlier version 1 controller without the patch audit. Allow space for the full-density PNG frames.
 
 ```sh
 APP=/absolute/path/to/astrid-app
@@ -106,6 +106,8 @@ A modern full capture writes these files beneath the chosen output directory.
 | `full/storyboard.png`, `full/timing-summary.json` | Review each pose at arrival, and check frame numbers for transitions and accents. |
 | `full/anchors.json`, `full/frames/` | Inspect visible DOM boxes on each frame in logical canvas coordinates, and the full-density PNGs. |
 | `full/receipt.json`, `full/compiled-project.json`, `full/ffprobe.json` | Inspect App and pack commits, per-frame source position and snapshot, the compiled cues, capture limits and measured media dimensions, fps and frame count. |
+
+In modern smoke and full receipts, `patchAudit` records the App’s patch IDs and outcomes with their output frames. Use it to check that each edit was applied once. With scripted chat visible, `actionAudit` records each change of displayed tool status with the action ID, frame, state and displayed text.
 
 To check repeatability, run the same full capture into another empty directory and compare `full/frames` with `node astrid_video/shared/browser-demo/compare-frames.mjs FIRST/full/frames SECOND/full/frames`. Read `vite.log` and the capture phase's `diagnostics.json` if a capture fails.
 
