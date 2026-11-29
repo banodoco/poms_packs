@@ -109,7 +109,7 @@ PY
     exit 1
   fi
   case "$case" in
-    unknown-cue) pattern="Unknown or invalid pose key" ;;
+    unknown-cue) pattern="$.poses[0].typo: unknown key" ;;
     failure-as-success) pattern="Conversation action failed-render status mismatch at output" ;;
     foreign-asset) pattern="unknown asset" ;;
     conflicting-patch) pattern="overlapping revisions" ;;
