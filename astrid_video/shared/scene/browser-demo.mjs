@@ -1,6 +1,7 @@
 /** Browser scene director. The host owns genuine UI, semantic actions, and decoded media readiness.
  * Never infer layout from authored rectangles; measure the live application. */
 import {ease,mix,interpolateBounds,inBounds} from './primitives.ts';
+import {revisionProgress} from '../timeline/model.ts';
 const integer=(n,min=0)=>Number.isInteger(n)&&n>=min;
 const finite=Number.isFinite;
 const check=(ok,message)=>{if(!ok)throw Error(message);};
@@ -22,14 +23,14 @@ export function compileBrowserPoses({fps,duration,poses,accents=[]},registry){
  const frames=Math.round(duration*fps);
  check(frames>0&&Array.isArray(poses)&&poses.length>0&&Array.isArray(accents),'Invalid poses/accents');
  const keys=(value,allowed,label)=>check(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>allowed.includes(k)),'Unknown or invalid '+label+' key');
- const time=(value,label)=>{check(finite(value)&&value>=0&&value<duration,'Invalid '+label+' time');const frame=Math.round(value*fps);check(frame<frames,'Invalid '+label+' time');return frame;};
+ const time=(value,label)=>{check(finite(value)&&value>=0&&value<=(frames-1)/fps,'Invalid '+label+' time');const frame=Math.round(value*fps);check(frame<frames,'Invalid '+label+' time');return frame;};
  const compiled=poses.map((pose,index)=>{
   keys(pose,['at','name','layout','panel','lanes','transition','title'],'pose');
   const at=time(pose.at,'pose');
   check(!index||at>Math.round(poses[index-1].at*fps),'Pose arrivals must increase by at least one frame');
   check((pose.name===undefined||typeof pose.name==='string'&&pose.name.length>0)&&(pose.title===undefined||typeof pose.title==='string'&&pose.title.length>0),'Invalid pose name/title');
   check(registry.layouts.includes(pose.layout)&&registry.panels.includes(pose.panel)&&Array.isArray(pose.lanes)&&new Set(pose.lanes).size===pose.lanes.length&&pose.lanes.every(lane=>registry.lanes.includes(lane)),'Unknown module in pose');
-  let length=0;
+  let length=Math.round(.8*fps);
   if(pose.transition!==undefined){keys(pose.transition,['duration'],'transition');check(finite(pose.transition.duration)&&pose.transition.duration>=0,'Invalid transition duration');length=Math.round(pose.transition.duration*fps);}
   const start=Math.max(0,at-length);
   check(!index||start>=Math.round(poses[index-1].at*fps),'Pose transition overlaps preceding arrival');
@@ -52,9 +53,45 @@ export function sampleBrowserPoses(script,frame){
  check(integer(frame)&&frame<script.frames,'Frame outside demo');
  let index=0;
  for(let i=1;i<script.poses.length;i++){if(frame<script.poses[i].start)break;index=i;}
- const pose=script.poses[index],previous=script.poses[Math.max(0,index-1)];
+ const pose=script.poses[index],previous=index?script.poses[index-1]:null;
+ if(frame<pose.start)return {frame,pose:null,previous:null,progress:0,accents:script.accents.filter(a=>frame>=a.start&&frame<a.end)};
  const progress=pose.at===pose.start?1:ease((frame-pose.start)/(pose.at-pose.start));
  return {frame,pose,previous,progress,accents:script.accents.filter(a=>frame>=a.start&&frame<a.end)};
+}
+
+/** Compile transport events onto output frames. An authored seek pauses the App
+ * and begins a new clock epoch; play may be authored at the same frame. */
+export function compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,events=[]}){
+ check(integer(fps,1)&&integer(frames,1)&&integer(sourceFps,1)&&integer(sourceFrames,1)&&Array.isArray(events),'Invalid playback clock');
+ let previous=-1,previousTime=-1;
+ const steps=events.map(event=>{
+  check(event&&typeof event==='object'&&!Array.isArray(event),'Invalid playback event');
+  const allowed=event.action==='seek'?['at','action','to']:['at','action'];
+  check(Object.keys(event).every(k=>allowed.includes(k))&&['play','pause','seek'].includes(event.action),'Unknown playback event/key');
+  check(finite(event.at)&&event.at>=0&&event.at<=(frames-1)/fps&&event.at>=previousTime,'Playback event past demo end or out of order');previousTime=event.at;
+  const frame=Math.round(event.at*fps);
+  check(frame<frames&&frame>=previous,'Playback events must be ordered');previous=frame;
+  if(event.action==='seek')check(finite(event.to)&&event.to>=0&&Math.round(event.to*sourceFps)<sourceFrames,'Invalid playback seek');
+  return {...event,frame};
+ });
+ return {fps,frames,sourceFps,sourceFrames,events:steps};
+}
+export function sampleBrowserPlayback(clock,frame){
+ check(integer(frame)&&frame<clock.frames,'Frame outside playback');
+ let sourceFrame=0,anchorFrame=0,playing=false;
+ const advance=to=>playing?Math.min(clock.sourceFrames-1,sourceFrame+elapsedSourceFrames(to,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame)):sourceFrame;
+ for(const event of clock.events){
+  if(event.frame>frame)break;
+  if(event.action==='play'&&playing)continue;
+  if(event.action==='pause'&&!playing)continue;
+  sourceFrame=advance(event.frame);anchorFrame=event.frame;
+  if(event.action==='play')playing=sourceFrame<clock.sourceFrames-1;
+  else if(event.action==='pause')playing=false;
+  else{sourceFrame=Math.round(event.to*clock.sourceFps);playing=false;}
+ }
+ sourceFrame=advance(frame);
+ if(sourceFrame===clock.sourceFrames-1)playing=false;
+ return {frame,sourceFrame,sourceTime:sourceFrame/clock.sourceFps,playing,events:clock.events.filter(e=>e.frame===frame)};
 }
 
 /** Project a compiled Timeline Assembly revision onto the App's timeline grid.
@@ -63,28 +100,39 @@ export function sampleBrowserPoses(script,frame){
  * state without colliding with the App's already-applied patch id. */
 export function sampleBrowserTimeline(model,frame,workspaceFps){
  check(integer(frame)&&frame<model.frames&&finite(workspaceFps)&&workspaceFps>0,'Invalid timeline sample');
- const seconds=frame/model.fps;
  const round4=n=>Math.round(n*10000)/10000;
  const grid=n=>round4(Math.round(n*workspaceFps)/workspaceFps);
- let phase=0;
- const clips=model.clips.filter(c=>!model.buildUp||c.initiallyDocked||seconds>=c.start).map(clip=>{
-  let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label;
-  for(let i=0;i<model.compiledRevisions.length;i++){
-   const rev=model.compiledRevisions[i],change=rev.changes[clip.id];
-   if(seconds<rev.at-1e-7)break;
-   phase=Math.max(phase,i+1);
-   if(!change)continue;
-   const p=ease((seconds-rev.at)/rev.duration);
-   at=mix(at,change.at,p);duration=mix(duration,change.duration,p);
-   if(p>=1){asset=change.asset;label=change.label;}
-   if(p<1)break;
-  }
-  const start=grid(at),end=grid(at+duration);
-  check(end>start,'Timeline edit collapses on workspace frame grid');
-  return {id:clip.id,track:clip.track,at:start,duration:round4(end-start),asset,label};
- });
- const state=JSON.stringify(clips);
- return {frame,clips,id:`timeline:${phase}:${state}`};
+ const stateAt=sample=>{
+  const seconds=sample/model.fps;let phase=0;
+  const clips=model.clips.filter(c=>!model.buildUp||c.initiallyDocked||seconds+1e-9>=c.arrival).map(clip=>{
+   let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label,touched=false;
+   for(let i=0;i<model.compiledRevisions.length;i++){
+    const rev=model.compiledRevisions[i],change=rev.changes[clip.id];
+    const progress=revisionProgress(seconds,rev);if(progress===null)break;
+    phase=Math.max(phase,i+1);
+    if(!change)continue;
+    const p=ease(progress);
+    if(p>0&&(at!==change.at||duration!==change.duration||(p>=1&&(asset!==change.asset||label!==change.label))))touched=true;
+    at=mix(at,change.at,p);duration=mix(duration,change.duration,p);
+    if(p>=1){asset=change.asset;label=change.label;}
+    if(p<1)break;
+   }
+   if(touched){const start=grid(at),end=grid(at+duration);check(end>start,'Timeline edit collapses on workspace frame grid');at=start;duration=round4(end-start);}
+   return {id:clip.id,track:clip.track,at,duration,asset,label};
+  });
+  return {clips,phase};
+ };
+ const current=stateAt(frame),state=JSON.stringify(current.clips);let phase=current.phase;
+ // Adjacent revisions begin at their predecessor's final state; carry that
+ // state's identity across the boundary instead of issuing another patch.
+ while(phase>0){
+  const start=Math.max(0,Math.ceil(model.compiledRevisions[phase-1].at*model.fps-1e-7));
+  if(start===0)break;
+  const before=stateAt(start-1);
+  if(JSON.stringify(before.clips)!==state)break;
+  phase=Math.min(phase-1,before.phase);
+ }
+ return {frame,clips:current.clips,id:`timeline:${phase}:${state}`};
 }
 
 export function compileLegacyBrowserDemo(project,registry,{playerClock=false}={}){

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compileTimeline} from '../timeline/model.ts';
-import {compileBrowserDemo,compileLegacyBrowserDemo,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
+import {compileTimeline,timelineFrame} from '../timeline/model.ts';
+import {compileBrowserDemo,compileLegacyBrowserDemo,compileBrowserPlayback,sampleBrowserPlayback,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
 const box={x:10,y:20,width:40,height:30},other={x:50,y:20,width:40,height:30};
 const registry={panels:['inspector'],previews:['standard'],layouts:['normal'],lanes:[],anchors:['panel'],actions:{'panel.value':{default:0,min:0,max:1}}};
 const project={fps:24,canvas:{width:100,height:100},workspace:{id:'fixture'},source:{id:'clip',binding:'fixture.mp4',fps:30,first:10,last:100,rate:.5},views:{wide:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'none'},panel:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'panel'}},beats:[{id:'intro',view:'wide',frames:3,move:0},{id:'panel',view:'panel',frames:5,move:2,actions:[{target:'panel.value',from:0,to:1,start:1,end:3}]},{id:'outro',view:'wide',frames:3,move:2}]};
@@ -65,8 +65,43 @@ test('timeline intent uses eased source times and the App workspace grid',()=>{
 });
 test('timeline build-up exposes clips in the compiled model order',()=>{
  const model=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label'},{id:'b',track:'v',at:4,duration:1,label:'B',kind:'label'}],assemblySeconds:2,travelSeconds:.5,buildUp:{initial:['b'],order:['a']}},'assemble',1280,720,24,120);
- assert.deepEqual(sampleBrowserTimeline(model,0,24).clips.map(c=>c.id),['a','b']);
+ assert.deepEqual(sampleBrowserTimeline(model,0,24).clips.map(c=>c.id),['b']);
+ assert.deepEqual(sampleBrowserTimeline(model,12,24).clips.map(c=>c.id),['a','b']);
  const derived=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label'},{id:'b',track:'v',at:4,duration:1,label:'B',kind:'label'}],assemblySeconds:2,travelSeconds:.5,buildUp:{}},'assemble',1280,720,24,120);
- assert.deepEqual(sampleBrowserTimeline(derived,0,24).clips.map(c=>c.id),['a']);
- assert.deepEqual(sampleBrowserTimeline(derived,36,24).clips.map(c=>c.id),['a','b']);
+ assert.deepEqual(sampleBrowserTimeline(derived,0,24).clips.map(c=>c.id),[]);
+ assert.deepEqual(sampleBrowserTimeline(derived,12,24).clips.map(c=>c.id),['a']);
+ assert.deepEqual(sampleBrowserTimeline(derived,48,24).clips.map(c=>c.id),['a','b']);
+});
+
+test('transport schedules play, pause and explicit seek epochs deterministically',()=>{
+ const clock=compileBrowserPlayback({fps:24,frames:120,sourceFps:30,sourceFrames:300,events:[{at:0,action:'play'},{at:1,action:'pause'},{at:2,action:'seek',to:4},{at:2,action:'play'},{at:3,action:'pause'}]});
+ assert.equal(sampleBrowserPlayback(clock,24).sourceFrame,29);
+ assert.equal(sampleBrowserPlayback(clock,47).sourceFrame,29);
+ assert.equal(sampleBrowserPlayback(clock,48).sourceFrame,120);
+ assert.equal(sampleBrowserPlayback(clock,72).sourceFrame,149);
+ assert.equal(sampleBrowserPlayback(clock,90).playing,false);
+ assert.deepEqual(sampleBrowserPlayback(clock,60),sampleBrowserPlayback(clock,60));
+ for(const events of [[{at:0,action:'play',to:1}],[{at:5,action:'pause'}],[{at:1,action:'seek'}],[{at:0,action:'seek',to:10}],[{at:2,action:'play'},{at:1,action:'pause'}],[{at:0,action:'jump'}]])assert.throws(()=>compileBrowserPlayback({fps:24,frames:120,sourceFps:30,sourceFrames:300,events}));
+});
+test('plateaus share identity, revisiting a state after departure gets a fresh identity',()=>{
+ const model=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label',initiallyDocked:true},{id:'b',track:'v',at:4.02,duration:1,label:'B',kind:'label',initiallyDocked:true}],assemblySeconds:1,travelSeconds:.5,revisions:[{at:2,duration:1,clips:[{id:'a',at:1}]},{at:4,duration:1,clips:[{id:'a',at:0}]}]},'assemble',1280,720,24,168);
+ const sample=frame=>sampleBrowserTimeline(model,frame,24);
+ assert.equal(sample(47).id,sample(48).id);
+ assert.equal(sample(95).id,sample(96).id);
+ assert.deepEqual(sample(0).clips,sample(120).clips);
+ assert.notEqual(sample(0).id,sample(120).id);
+ assert.equal(sample(60).clips.find(c=>c.id==='b').at,4.02);
+});
+test('revision completion agrees with timeline model at tolerance boundary',()=>{
+ const model=compileTimeline({timelineDuration:5,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'Old',kind:'video',asset:'old',initiallyDocked:true}],assemblySeconds:.3,travelSeconds:.1,revisions:[{at:.98000005,duration:.02,clips:[{id:'a',asset:'new',label:'New'}]}]},'assemble',1280,720,100,200);
+ for(const frame of [99,100,101]){
+  const visual=timelineFrame(model,frame).blocks[0],directed=sampleBrowserTimeline(model,frame,100).clips[0];
+  assert.equal(directed.asset,visual.asset);assert.equal(directed.label,visual.label);
+ }
+});
+test('pose timing uses Living Composition defaults and rejects unsampled cues',()=>{
+ const script=compileBrowserPoses({fps:10,duration:5,poses:[{at:2,layout:'dock',panel:'inspector',lanes:[]}]},poseRegistry);
+ assert.equal(script.poses[0].start,12);assert.equal(sampleBrowserPoses(script,11).pose,null);
+ assert.equal(sampleBrowserPoses(script,12).progress,0);
+ assert.throws(()=>compileBrowserPoses({fps:10,duration:5,poses:[{at:4.94,layout:'dock',panel:'inspector',lanes:[]}]},poseRegistry),/time/);
 });
