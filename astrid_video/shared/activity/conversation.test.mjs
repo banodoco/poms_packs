@@ -44,9 +44,9 @@ test('assistant streams in seeded chunks',()=>{
  assert.ok(lengths.some((v,i)=>i>0&&v-lengths[i-1]>=2),'reply must arrive in chunks');
  assert.notDeepEqual(lengths,Array.from({length:180},(_,frame)=>conversationFrame(compileConversation({...base,seed:22}),frame)[0].turn.content.length));
 });
-test('waiting actions use the App unconfirmed status instead of finished',()=>{
+test('waiting actions stay pending instead of finished',()=>{
  const c=compileConversation({seed:1,fps:10,frames:30,messages:[],actions:[{id:'w',start:0,end:1,name:'Wait',status:'waiting'}]});
- assert.equal(conversationFrame(c,15)[0].pairs[0].result.tool_status,'unconfirmed');
+ assert.equal(conversationFrame(c,15)[0].pairs[0].result,null);
 });
 test('conversation rejects invalid ids and events invisible at every frame; timestamps are ISO',()=>{
  const base={seed:1,fps:10,frames:20,messages:[{id:'m',role:'user',at:0,duration:1,text:'Hello'}],actions:[]};
@@ -68,4 +68,22 @@ test('adjacent decimal revisions meet at the exact frame and finalize',()=>{
 test('decimal touching boundaries are accepted',()=>{
  const c=compileTimeline({timelineDuration:5,tracks:[{id:'t',label:'T'}],clips:[{id:'a',track:'t',at:0,duration:1,label:'A',kind:'label',initiallyDocked:true}],assemblySeconds:.3,travelSeconds:.1,revisions:[{at:.1,duration:.2,clips:[{id:'a',label:'first'}]},{at:.3,duration:.2,clips:[{id:'a',label:'second'}]}]},'assemble',1280,720,10,30);
  assert.equal(timelineFrame(c,3).blocks[0].label,'first');assert.equal(timelineFrame(c,5).blocks[0].label,'second');
+});
+test('terminal message and action states must appear on a sampled frame',()=>{
+ const base={seed:1,fps:10,frames:20,messages:[],actions:[]};
+ assert.throws(()=>compileConversation({...base,actions:[{id:'a',start:0,end:2,name:'Fail',status:'failed'}]}));
+ assert.throws(()=>compileConversation({...base,messages:[{id:'m',role:'assistant',at:0,duration:2,text:'Complete response'}]}));
+ const c=compileConversation({...base,actions:[{id:'a',start:0,end:1.9,name:'Fail',status:'failed'}],messages:[{id:'m',role:'assistant',at:0,duration:1.9,text:'Complete response'}]});
+ assert.equal(conversationFrame(c,19).find(x=>x.key==='a').pairs[0].result.tool_status,'failed');assert.equal(conversationFrame(c,19).find(x=>x.key==='m').turn.content,'Complete response');
+});
+test('false-like singular revisions are invalid',()=>{
+ const base={timelineDuration:5,tracks:[{id:'t',label:'T'}],clips:[{id:'a',track:'t',at:0,duration:1,label:'A',kind:'label'}],assemblySeconds:1,travelSeconds:.5};
+ for(const revision of [false,0,''])assert.throws(()=>compileTimeline({...base,revision},'assemble',1280,720,30,150));
+});
+test('prompt and streaming reveal only complete Unicode code points',()=>{
+ const text='🍀🔥🍎🍍🍏🍬🥑';const base={seed:7,fps:10,frames:30,messages:[{id:'m',role:'assistant',at:0,duration:2,text},{id:'u',role:'user',at:0,duration:2,text}],actions:[]};const c=compileConversation(base);
+ for(let f=0;f<20;f++)for(const item of conversationFrame(c,f)){const content=item.turn.content;assert.equal(content.isWellFormed(),true,`frame ${f}, ${item.key}`);assert.ok(text.startsWith(content));}
+});
+test('waiting remains pending and is explicitly described',()=>{
+ const c=compileConversation({seed:1,fps:10,frames:30,messages:[],actions:[{id:'w',start:0,end:1,name:'Build',status:'waiting'}]});const pair=conversationFrame(c,15)[0].pairs[0];assert.equal(pair.result,null);assert.equal(pair.call.tool_status,'in_progress');assert.match(pair.call.content,/waiting/i);
 });

@@ -63,7 +63,7 @@ export function compileTimeline(input:Settings,mode:Mode,width:number,height:num
  // preceding state, so omitted fields preserve the last authored value.
  if(input.revision!==undefined&&input.revisions!==undefined)throw Error('Use revision or revisions, not both');
  if(input.revisions===null||input.revision===null)throw Error('Invalid revisions');
- const revisions=input.revisions??(input.revision?[input.revision]:[]);
+ const revisions=input.revisions??(input.revision!==undefined?[input.revision]:[]);
  if(!Array.isArray(revisions)||revisions.length>32)throw Error('Invalid revisions');
  const states=clips.map(c=>({...c}));
  const compiledRevisions=revisions.map((revision,index)=>{

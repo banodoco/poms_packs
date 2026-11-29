@@ -10,6 +10,7 @@ export type ActivitySettings=ColorSettings&MediaSettings&{title?:string;request:
 const finite=(v:unknown,a:number,b:number,n:string)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<a||v>b)throw Error(`Invalid ${n}`);return v;};
 const validText=(v:unknown,n:string,max=300)=>{if(typeof v!=='string'||!v.trim()||v.length>max)throw Error(`Invalid ${n}`);return v;};
 const key=(v:unknown)=>{if(typeof v!=='string'||! /^[A-Za-z0-9_-]{1,64}$/.test(v))throw Error('Invalid activity id');return v;};
+const safePrefix=(text:string,end:number)=>{if(end>0&&end<text.length&&text.charCodeAt(end-1)>=0xD800&&text.charCodeAt(end-1)<=0xDBFF&&text.charCodeAt(end)>=0xDC00&&text.charCodeAt(end)<=0xDFFF)end--;return text.slice(0,end);};
 const rect=(x:number,y:number,width:number,height:number):Bounds=>({x,y,width,height});
 
 export function compileActivity(input:ActivitySettings,width:number,height:number,fps:number,frames:number){
@@ -32,7 +33,7 @@ export function compileActivity(input:ActivitySettings,width:number,height:numbe
 }
 export type ActivityPlan=ReturnType<typeof compileActivity>;
 export function activityFrame(c:ActivityPlan,frame:number){if(!Number.isInteger(frame)||frame<0||frame>=c.frames)throw Error('Frame outside activity');const t=frame/c.fps,expand=c.timeline?ease(clamp01((t-c.expandAt)/c.expandSeconds)):0;
- const events=c.events.filter(e=>e.at<=t+1e-7).map(e=>{const finished=t>=e.end-1e-7;return{id:e.id,text:e.text.slice(0,finished?e.text.length:c.pacing?pacedLength(e.text,t-e.at,e.duration,c.pacing.seed,e.id):Math.floor((t-e.at)*c.typeRate)+1),detail:finished?e.detail:undefined,status:finished?e.status??'done':'working',reveals:e.reveals??[]};});
+ const events=c.events.filter(e=>e.at<=t+1e-7).map(e=>{const finished=t>=e.end-1e-7;return{id:e.id,text:safePrefix(e.text,finished?e.text.length:c.pacing?pacedLength(e.text,t-e.at,e.duration,c.pacing.seed,e.id):Math.floor((t-e.at)*c.typeRate)+1),detail:finished?e.detail:undefined,status:finished?e.status??'done':'working',reveals:e.reveals??[]};});
  const visibleIds=Object.keys(c.reveal).filter(id=>c.reveal[id]<=t+1e-7);
  const tlFrame=c.timeline?Math.min(c.timeline.frames-1,Math.max(0,frame-Math.round(c.assembleAt*c.fps))):0;
  const outputBox=c.timeline?rect(Math.round(mix(c.right.x,0,expand)),Math.round(mix(c.right.y,0,expand)),Math.round(mix(c.right.width,c.width,expand)),Math.round(mix(c.right.height,c.height,expand))):c.right;
@@ -42,6 +43,6 @@ export function activityFrame(c:ActivityPlan,frame:number){if(!Number.isInteger(
 // A stable rhythm: bursts separated by short pauses, with extra punctuation pauses.
 export function pacedLength(text:string,elapsed:number,duration:number,seed:number,id:string){
  let state=seed>>>0;for(const ch of id)state=(Math.imul(state^ch.charCodeAt(0),16777619))>>>0;
- const weights:number[]=[];for(let i=0;i<text.length;i++){state=(Math.imul(state,1664525)+1013904223)>>>0;weights.push(.45+(state%100)/150+(i%5===4?.8:0)+(/[.!?,;:]/.test(text[i])?1.8:0));}
- const total=weights.reduce((a,b)=>a+b,0);let sum=0,count=0;for(const weight of weights){sum+=weight;if(sum>Math.max(0,elapsed)/duration*total+1e-9)break;count++;}return count;
+ const chars=Array.from(text),weights:number[]=[];for(let i=0;i<chars.length;i++){state=(Math.imul(state,1664525)+1013904223)>>>0;weights.push(.45+(state%100)/150+(i%5===4?.8:0)+(/[.!?,;:]/.test(chars[i])?1.8:0));}
+ const total=weights.reduce((a,b)=>a+b,0);let sum=0,count=0;for(let i=0;i<weights.length;i++){sum+=weights[i];if(sum>Math.max(0,elapsed)/duration*total+1e-9)break;count+=chars[i].length;}return count;
 }
