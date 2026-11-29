@@ -5,11 +5,18 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const [appArg,fixturesArg,outArg]=process.argv.slice(2);
-if(!appArg||!fixturesArg||!outArg)throw Error('Usage: test-composer.mjs APP FIXTURES OUTPUT');
-const app=resolve(appArg),fixtures=resolve(fixturesArg),out=resolve(outArg),here=fileURLToPath(new URL('.',import.meta.url));
+const [appArg,outArg]=process.argv.slice(2);
+if(!appArg||!outArg)throw Error('Usage: test-composer.mjs APP OUTPUT');
+const app=resolve(appArg),out=resolve(outArg),fixtures=join(out,'fixtures'),here=fileURLToPath(new URL('.',import.meta.url));
 const {chromium}=createRequire(join(app,'package.json'))('@playwright/test');
-await mkdir(out,{recursive:true});
+await mkdir(join(fixtures,'audit-check'),{recursive:true});
+const fixture={id:'audit-check',title:'Composer proof',fps:24,canvas:{width:1600,height:900},
+ workspace:{id:'composer-project',projectName:'Composer proof',timelineId:'composer',timelineName:'Composer',seed:{
+  config:{output:{resolution:'1280x720',fps:30,file:'out.mp4'},tracks:[{id:'film',kind:'visual',label:'Film'}],clips:[{id:'clip',track:'film',clipType:'media',at:0,hold:12,asset:'shapes'}]},
+  registry:{assets:{shapes:{file:'/astrid/light-study/passing-shapes.mp4',type:'video/mp4',duration:12,resolution:'1280x720'}}}}},
+ panels:{inspector:'host:properties'},duration:2,poses:[{at:0,layout:'dock',panel:'inspector',lanes:[]}],
+ chat:{seed:1,messages:[{id:'prompt',role:'user',at:0,duration:1,text:'Show the moving shapes clearly.'}],actions:[]}};
+await writeFile(join(fixtures,'audit-check','definition.ts'),`export default ${JSON.stringify(fixture)};\n`);
 const server=spawn('bash',[join(here,'local.sh'),app,join(out,'server'),'serve','--demo','audit-check'],{env:{...process.env,ASTRID_DEMO_FIXTURES:fixtures,ASTRID_DEMO_PORT:process.env.ASTRID_DEMO_PORT??'12261'},stdio:['ignore','pipe','pipe']});
 let logs='',url;
 const ready=new Promise((resolveReady,reject)=>{
