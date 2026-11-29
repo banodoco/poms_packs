@@ -191,6 +191,12 @@ test('cumulative revision extent and seek use the changed workspace duration',()
  assert.equal(sampleModernBrowserDemo(compiled,192).playback.sourceFrame,192);
  assert.equal(sampleModernBrowserDemo(compiled,200).playback.playing,true);
 });
+test('growing timeline advances under the prior bound before re-anchoring',()=>{
+ const bounds=[48,48,48,48,48,48,48,48,49,50,51,51,51,51];
+ const clock=compileBrowserPlayback({fps:24,frames:bounds.length,sourceFps:24,sourceFrames:48,bounds,events:[{at:0,action:'play'}]});
+ assert.deepEqual([7,8,9,10,11].map(frame=>sampleBrowserPlayback(clock,frame).sourceFrame),[7,7,8,9,9]);
+});
+
 test('variable duration playback corrects a shortened playhead and preserves play',()=>{
  const clock=compileBrowserPlayback({fps:10,frames:20,sourceFps:10,sourceFrames:20,bounds:Array.from({length:20},(_,i)=>i<10?20:6),events:[{at:0,action:'play'}]});
  assert.equal(sampleBrowserPlayback(clock,9).sourceFrame,9);

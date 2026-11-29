@@ -237,13 +237,15 @@ export function sampleBrowserPlayback(clock,frame){
 function sampleVariablePlayback(clock,frame){
  let sourceFrame=0,anchorSource=0,anchorFrame=0,playing=false;
  for(let step=0;step<=frame;step++){
-  const limit=clock.bounds[step];
-  if(sourceFrame>=limit){sourceFrame=limit-1;anchorSource=sourceFrame;anchorFrame=step;playing=false;}
-  else if(step>0&&limit!==clock.bounds[step-1]&&playing){anchorSource=sourceFrame;anchorFrame=step;}
+  const limit=clock.bounds[step],previousLimit=step?clock.bounds[step-1]:limit;
+  // The real player receives its RAF tick under the previously delivered
+  // duration before this output step applies a timeline patch.
   if(playing){
    const predicted=anchorSource+elapsedSourceFrames(step,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame);
-   if(predicted<limit)sourceFrame=predicted;else playing=false;
+   if(predicted<previousLimit)sourceFrame=predicted;else playing=false;
   }
+  if(sourceFrame>=limit){sourceFrame=limit-1;anchorSource=sourceFrame;anchorFrame=step;playing=false;}
+  else if(step>0&&limit!==previousLimit&&playing){anchorSource=sourceFrame;anchorFrame=step;}
   for(const event of clock.events)if(event.frame===step){
    if(event.action==='seek'){sourceFrame=Math.round(event.to*clock.sourceFps);playing=false;anchorSource=sourceFrame;anchorFrame=step;}
    else if(event.action==='pause')playing=false;
