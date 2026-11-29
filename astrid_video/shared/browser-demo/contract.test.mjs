@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtemp,writeFile,mkdir,symlink,rm} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {assertAppContract} from './plan.mjs';
+import {assertAppContract,assertAppPatchAudit} from './plan.mjs';
 
 const app=process.env.ASTRID_APP_CHECKOUT;
 test('contract preflight accepts the real App and fails closed on missing or changed capabilities',{skip:!app},async()=>{
@@ -16,4 +16,10 @@ test('contract preflight accepts the real App and fails closed on missing or cha
    await writeFile(file,content);assert.throws(()=>assertAppContract(tmp,'old-sha'),/old-sha.*e895952/);
   }
  }finally{await rm(tmp,{recursive:true,force:true});}
+});
+
+test('modern patch audit rejects old App before capture while legacy contract remains supported',{skip:!app},async()=>{
+ assert.doesNotThrow(()=>assertAppPatchAudit(app,'new-app'));
+ const old=process.env.ASTRID_OLD_APP_CHECKOUT;
+ if(old){assert.doesNotThrow(()=>assertAppContract(old,'old-app'));assert.throws(()=>assertAppPatchAudit(old,'old-app'),/old-app.*patch-audit.*1d4e0fc/);}
 });

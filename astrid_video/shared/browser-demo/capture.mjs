@@ -234,7 +234,8 @@ try{
  const mounted=await page.evaluate(()=>({id:window.__astridImportableDemo.demoId,contract:window.__astridImportableDemo.contract,captureSupported:window.__astridImportableDemo.captureSupported?.() ?? null}));
  if(mounted.id!==demoId)throw Error(`Expected demo ${demoId}, got ${mounted.id}`);
  const methods=['ready','setView','applyPatch','play','pause','seek','selectClip','focus','currentTime'];
- if((mounted.contract&&(mounted.contract.version!==1||!methods.every(method=>mounted.contract.methods?.includes(method))))||(project.kind==='modern'&&!mounted.captureSupported))throw Error(`Unsupported App demo contract at ${appCommit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
+ if(mounted.contract&&(mounted.contract.version!==1||!methods.every(method=>mounted.contract.methods?.includes(method))))throw Error(`Unsupported App demo contract at ${appCommit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
+ if(project.kind==='modern'&&!mounted.captureSupported)throw Error(`App ${appCommit} lacks modern demo capture observation or patch-audit capability; requires App 1d4e0fc5a2ae2a02630b15bca131a30663cf44fd or a later compatible merge`);
  await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,theme==='dark',{timeout:5000});
  await page.waitForFunction(()=>document.fonts.status==='loaded');
  if(mode==='smoke'){
@@ -423,7 +424,7 @@ const host={
    const events=await call('patchAudit');for(const event of events.slice(patchAudit.length))patchAudit.push({...event,frame:plan.frame});
    if(chatVisible&&definition.chat){
     const items=plan.conversation.filter(item=>item.kind==='tool_group');
-    const labels=await page.locator('[data-conversation-presentation="shared-v1"] button[aria-label="[1 action]"]').allTextContents();
+    const labels=await chat.locator('[data-conversation-presentation="shared-v1"] button[aria-label="[1 action]"]').allTextContents();
     if(labels.length!==items.length)throw Error(`Conversation action count mismatch at output ${plan.frame}`);
     for(let index=0;index<items.length;index++){
      const item=items[index],text=labels[index],state=/\b1 failed\b/.test(text)?'failed':/\b1 running\b/.test(text)?'in_progress':/Actions finished/.test(text)?'finished':null;
@@ -468,7 +469,8 @@ try{
  const mounted=await page.evaluate(()=>({id:window.__astridImportableDemo.demoId,contract:window.__astridImportableDemo.contract,captureSupported:window.__astridImportableDemo.captureSupported?.() ?? null}));
  if(mounted.id!==demoId)throw Error(`Expected demo ${demoId}, got ${mounted.id}`);
  const methods=['ready','setView','applyPatch','play','pause','seek','selectClip','focus','currentTime'];
- if((mounted.contract&&(mounted.contract.version!==1||!methods.every(method=>mounted.contract.methods?.includes(method))))||(project.kind==='modern'&&!mounted.captureSupported))throw Error(`Unsupported App demo contract at ${appCommit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
+ if(mounted.contract&&(mounted.contract.version!==1||!methods.every(method=>mounted.contract.methods?.includes(method))))throw Error(`Unsupported App demo contract at ${appCommit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
+ if(project.kind==='modern'&&!mounted.captureSupported)throw Error(`App ${appCommit} lacks modern demo capture observation or patch-audit capability; requires App 1d4e0fc5a2ae2a02630b15bca131a30663cf44fd or a later compatible merge`);
  await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,theme==='dark',{timeout:5000});
  await page.waitForFunction(()=>document.fonts.status==='loaded');
  if(project.source.rate>0)await call('playbackRate',project.source.rate);

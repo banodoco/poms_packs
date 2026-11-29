@@ -189,11 +189,12 @@ done
 curl --fail --silent --show-error --max-time 2 "$ASTRID_DEMO_URL" >/dev/null
 node --experimental-strip-types "$here/prepare-workspace.mjs" "$app" "http://127.0.0.1:$port/examples/${stage##*/}/workspace-loader.html" "$definition_dir" "$demo" "$timeline_archive" "$archive_start" "$archive_seconds"
 if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && ( $mode == smoke || $mode == full ) ]]; then
-  node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" <<'JS'
+  node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" "$app" <<'JS'
 import {pathToFileURL} from 'node:url';
-const [plan, directory, demo] = process.argv.slice(2);
-const {loadDemo} = await import(pathToFileURL(plan));
-await loadDemo(directory, demo);
+const [plan, directory, demo, app] = process.argv.slice(2);
+const {loadDemo,assertAppPatchAudit} = await import(pathToFileURL(plan));
+const definition=await loadDemo(directory, demo);
+if ('poses' in definition) assertAppPatchAudit(app);
 JS
   node --experimental-strip-types "$here/prepare-silent.mjs" "$app" "$definition_dir" "$demo"
 fi
