@@ -1,7 +1,7 @@
 schema_version: 3
 id: astrid_video
 name: Astrid Video
-version: 0.23.0
+version: 0.24.0
 status: active
 domain: media
 stability: experimental

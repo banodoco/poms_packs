@@ -236,9 +236,14 @@ def scale_ramp(s0: float, s1: float, t0: float, t1: float, t: float) -> float:
 
 def compose(background: Image.Image, actor: tuple[Image.Image, tuple[int, int]] | None,
             occluder_layer: Image.Image | None, recess_layer: Image.Image | None = None,
-            aperture: Aperture | None = None) -> tuple[Image.Image, int]:
+            aperture: Aperture | None = None, cover: Image.Image | None = None,
+            over: Image.Image | None = None) -> tuple[Image.Image, int]:
     """Composite one frame. Returns the image and the number of actor pixels
-    visible inside the aperture (for the continuity audit)."""
+    visible inside the aperture (for the continuity audit).
+
+    ``cover`` sits between the actor and the occluder (e.g. the avatar badge
+    that replaces the head inside the opening while the tail stays outside);
+    ``over`` sits above everything (rim flash, sparks)."""
     out = background.convert("RGBA").copy()
     if recess_layer is not None:
         out.alpha_composite(recess_layer)
@@ -253,9 +258,56 @@ def compose(background: Image.Image, actor: tuple[Image.Image, tuple[int, int]] 
             if occluder_layer is not None:
                 a &= np.array(occluder_layer.getchannel("A")) == 0
             visible = int((a & aperture.mask(out.size)).sum())
+    if cover is not None:
+        out.alpha_composite(cover)
+        if aperture is not None:
+            visible = max(visible, int(((np.array(cover.getchannel("A")) > 0) & aperture.mask(out.size)).sum()))
     if occluder_layer is not None:
         out.alpha_composite(occluder_layer)
+    if over is not None:
+        out.alpha_composite(over)
     return out, visible
+
+
+def badge(size: tuple[int, int], aperture: Aperture, icon: Image.Image, since: float, scale: float = 1.0,
+          fill: str | None = None, pop: float = .125, flash: float = .1, sparks: int = 6,
+          accent: tuple = (237, 107, 35, 255), spark_px: int = 2, reach: float = 9.0,
+          spark_time: float = .28) -> tuple[Image.Image, Image.Image]:
+    """The resident performer "clicks" into its proper avatar.
+
+    Returns (cover, over) for ``compose``. ``cover``: the icon (nearest
+    neighbour, ``scale`` x, briefly popped larger) clipped to the opening, over
+    an optional fill. ``over``: a short rim flash and a few square pixel sparks
+    leaving the rim. ``since`` is seconds after the click (negative: nothing).
+    """
+    cover = Image.new("RGBA", size, (0, 0, 0, 0))
+    over = Image.new("RGBA", size, (0, 0, 0, 0))
+    if since < 0:
+        return cover, over
+    k = scale * (1 + .25 * (1 - smoothstep(since / pop)))
+    im = icon.resize((max(1, round(icon.width * k)), max(1, round(icon.height * k))), Image.Resampling.NEAREST)
+    layer = Image.new("RGBA", size, (0, 0, 0, 0))
+    if fill:
+        layer = recess(size, aperture, fill)
+    layer.alpha_composite(im, (round(aperture.cx - im.width / 2), round(aperture.cy - im.height / 2)))
+    rgba = np.array(layer)
+    rgba[~aperture.mask(size), 3] = 0
+    cover = Image.fromarray(rgba, "RGBA")
+    d = ImageDraw.Draw(over)
+    if since < flash:
+        d.ellipse((aperture.cx - aperture.rx - 2, aperture.cy - aperture.ry - 2,
+                   aperture.cx + aperture.rx + 1, aperture.cy + aperture.ry + 1), outline=accent, width=2)
+    if since < spark_time:
+        u = since / spark_time
+        alpha = round(255 * (1 - u))
+        for i in range(sparks):
+            ang = 2 * math.pi * (i + .5) / sparks - math.pi / 2
+            r = 1 + reach * (1 - (1 - u) ** 2)
+            x = aperture.cx + math.cos(ang) * (aperture.rx + r)
+            y = aperture.cy + math.sin(ang) * (aperture.ry + r)
+            d.rectangle((round(x - spark_px / 2), round(y - spark_px / 2), round(x - spark_px / 2) + spark_px - 1,
+                         round(y - spark_px / 2) + spark_px - 1), fill=accent[:3] + (alpha,))
+    return cover, over
 
 
 # ---------------------------------------------------------------- audit

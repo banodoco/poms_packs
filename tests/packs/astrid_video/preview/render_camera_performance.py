@@ -16,7 +16,14 @@ def plan(spec,w,h,fps):
   for line in p.stdout:yield json.loads(line)
   assert p.wait()==0
 
-def render_camera(spec,output,assets,w,h,fps):
+def render_camera(spec,output,assets,w,h,fps,hooks=None):
+ # Optional project hooks (all default to the unchanged behaviour):
+ #   underlay(world,k,t,px)        draws project layers in world space above the panels, below the actor
+ #                                  (included in opening-clean-end.png);
+ #   exclude(k,t,side)              returns layer ids to omit from the 'left' or 'right' panel this frame;
+ #   actor(world,k,t,px,state,ctx)  returns None to use the default performer, or a dict audit record
+ #                                  after drawing a project-specific performer itself.
+ hooks=hooks or {}
  import render_composition as rc
  from quadtree_drift import options
  rc.configure(w,h,fps,assets);cfg=spec['cameraPerformance'];a=cfg['actor'];split=cfg['splitPose'];pan0,pan1=cfg['pan'];assert 0<pan0<pan1<spec['duration']
@@ -65,12 +72,15 @@ def render_camera(spec,output,assets,w,h,fps):
  for k in range(n):
   lf,rf=next(L),next(R);t=k/fps;px=round(w*ease((t-pan0)/(pan1-pan0)));world=Image.new('RGBA',(w*2,h),lf['palette']['background'])
   if px<w:
-   im=Image.fromarray(cv2.cvtColor(rc.draw_frame(lf,material=material),cv2.COLOR_BGR2RGB)).convert('RGBA');alpha=ease((t-title['fadeIn'][0])/(title['fadeIn'][1]-title['fadeIn'][0]));lay=Image.new('RGBA',(w,h));ImageDraw.Draw(lay).text((round(w*title['x']),round(h*title['y'])),title['text'],font=face,fill=(37,36,31,round(alpha*255)));im=Image.alpha_composite(im,lay);world.alpha_composite(im,(0,0))
+   im=Image.fromarray(cv2.cvtColor(rc.draw_frame(lf,exclude=hooks['exclude'](k,t,'left') if hooks.get('exclude') else (),material=material),cv2.COLOR_BGR2RGB)).convert('RGBA');alpha=ease((t-title['fadeIn'][0])/(title['fadeIn'][1]-title['fadeIn'][0]));lay=Image.new('RGBA',(w,h));ImageDraw.Draw(lay).text((round(w*title['x']),round(h*title['y'])),title['text'],font=face,fill=(37,36,31,round(alpha*255)));im=Image.alpha_composite(im,lay);world.alpha_composite(im,(0,0))
   if px>0:
-   im=Image.fromarray(cv2.cvtColor(rc.draw_frame(rf,material=material),cv2.COLOR_BGR2RGB)).convert('RGBA');world.alpha_composite(im,(w,0))
+   im=Image.fromarray(cv2.cvtColor(rc.draw_frame(rf,exclude=hooks['exclude'](k,t,'right') if hooks.get('exclude') else (),material=material),cv2.COLOR_BGR2RGB)).convert('RGBA');world.alpha_composite(im,(w,0))
   state=actor_state(t);scale=1.0;display_h=sh;display_w=sw
   foot_y=a['footY']+(a.get('centerFootY',a['footY'])-a['footY'])*ease((t-a['run'][0])/(a['run'][1]-a['run'][0]))
+  if hooks.get('underlay'):hooks['underlay'](world,k,t,px)
   if k==n-1:world.crop((px,0,px+w,h)).convert('RGB').save(output.parent/'opening-clean-end.png')
+  custom=hooks['actor'](world,k,t,px,state,dict(sprites=sprites,cell=cell,sw=sw,sh=sh,actor=a,foot_y=foot_y,w=w,h=h,fps=fps)) if hooks.get('actor') else None
+  if custom is not None:state=None
   if state:
    x,name,i,facing,explicit_scale,explicit_anchor=state;spr=sprites[name][i];source_facing=a.get('sourceFacing',{}).get(name,a.get('defaultSourceFacing','right'));spr=spr.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if facing!=source_facing else spr
    blend=1 if name=='run' else 1-i/max(1,len(sprites['settle'])-1) if name=='settle' else 0
@@ -78,6 +88,7 @@ def render_camera(spec,output,assets,w,h,fps):
    if scale!=1:spr=spr.resize((display_w,display_h),Image.Resampling.NEAREST)
    world.alpha_composite(spr,(round(x*w-cell['anchorX']*display_w/cw),round(foot_y*h-anchor_y*display_h/ch)))
   enc.stdin.write(np.asarray(world.crop((px,0,px+w,h)).convert('RGB')).tobytes());audit.append({'frame':k,'cameraX':px,'actorWorldX':state[0]*w if state else None,'actorScreenX':state[0]*w-px if state else None,'action':state[1] if state else None,'spriteIndex':state[2] if state else None,'facing':state[3] if state else None,'cellHeight':display_h if state else None,'spriteScale':scale if state else None,'footY':foot_y if state else None})
+  if custom:audit[-1]['custom']=custom
  for g in (L,R):
   assert next(g,None) is None
  enc.stdin.close();assert enc.wait()==0 and len(audit)==n

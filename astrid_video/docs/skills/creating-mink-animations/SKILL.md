@@ -7,6 +7,24 @@ description: Extend the canonical Astrid mink sprite library with reviewed, alig
 
 Use the [canonical character sheet](../../references/mink-character-guide.jpg), [identity rules](../../references/mink-character.md) and [source/provenance and sprite contract](../../references/mink-performance.md). Match the long low body and slender neck, cream throat/belly, orange coat, dark tail tip, small ears, simple eye and one-pixel outline. The approved upright pose is still the same elongated animal. Do not redesign it into a stock chibi otter. Keep front and rear limbs plausible: in a wave the near forepaw gestures, the other remains visibly attached/resting. A genuine occlusion should read as occlusion, not missing anatomy. Preserve head size, ground contact and palette across frames.
 
+## Reuse first: the pose catalog
+
+Every reusable pose, gesture and pictogram lives in the [Mink pose catalog](../../review/mink-performer/CATALOG.md) ([visual index](../../review/mink-performer/catalog.png), source `review/mink-performer/catalog.json`), with its status, meaning, when to use and avoid it, landmarks, provenance and the videos that used it. The philosophy:
+
+- **Reuse, then adapt, then generate.** Pick by *meaning* (startled, overwhelmed, thinking, presenting, travelling) rather than by file. Adapting means timing, facing, a procedural hop or shake, or a pictogram accent. Generate only when the body language you need does not exist.
+- **Emotion lives in the body.** At delivery size the eye is a few pixels. Express feeling through posture, paws, ears and tail, and add pictograms (alert, sweat, thought trail) only as punctuation. Never add white sclera, pupils or brows; the eye stays a small black cluster.
+- **One identity, many videos.** New poses are added to the pack catalog, not to a project. The project owns timing, positions and choreography. A pose made for one video is available to the next.
+- **Immutable versions.** Never overwrite approved bytes. A new or revised pose goes into a new versioned folder with its source art, prompts and normaliser settings. Rejected generations stay beside it with the reason.
+- **Status is earned.** A new pose enters as `candidate`. Mark it `approved` only after the creator has reviewed it in context. Record every video that uses it in `usedIn`.
+
+## Generating a new pose (Codex image generation)
+
+1. Name the missing meaning and check the catalog. Write the pose in species terms (a mink springs back with an arched back; it does not throw its hands up). The guide's *Too upright* is a Don't.
+2. Generate with Codex image generation, attaching the [character guide](../../references/mink-character-guide.jpg) and an approved sprite enlarged 8× with nearest-neighbour. Use the prompt template in `review/mink-performer/v35/source-art/prompts.txt`: the guide's core rules, a black-cluster eye, a tapered dark-tipped tail, left facing and a transparent background. Ask for one pose per image. Generate several poses in parallel when exploring.
+3. Normalise with `tests/packs/astrid_video/tools/import_generated_pose.py`. Upright poses fit by height (77 art px, like `present-idle`); long low poses fit nose-to-tail by width (about 80). The importer snaps to the five-colour palette and seats the pose on the foot anchor (48, 80).
+4. Review the normalised cell next to an approved sprite at delivery size against the guide checklist: eye, upright-ness, tail taper, chubbiness, outline, palette, extra marks. Reject and regenerate rather than hand-fixing a wrong body. Record eye and head landmarks for accents.
+5. Add the pose to `catalog.json` as `candidate`, regenerate the index with `tests/packs/astrid_video/tools/mink_catalog.py --write`, and keep the source art, prompts and checksums in the versioned folder (see `tools/build_mink_v35_performer.py`).
+
 ## Small creation loop
 
 1. Check [performing with Astrid's mink](../performing-with-astrid-mink/SKILL.md) first. Name the missing gesture and its purpose; decide static (one frame), repeatable loop, one-shot, or transition with specified entry/exit poses. Start with 4–12 meaningful frames, not a long asset library.

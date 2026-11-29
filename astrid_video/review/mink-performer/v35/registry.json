@@ -1,0 +1,141 @@
+{
+  "cell": {
+    "width": 96,
+    "height": 88,
+    "anchorX": 48,
+    "anchorY": 80
+  },
+  "sourceFacing": "left",
+  "source": "Codex image generation from the approved v31 sprite and character guide; normalised by import_generated_pose.py",
+  "sprites": {
+    "startle": {
+      "frames": 1,
+      "normalisation": {
+        "height": 34,
+        "width": 80,
+        "offset": [
+          12,
+          46
+        ],
+        "paletteCounts": {
+          "ink": 321,
+          "orange": 514,
+          "tip": 194,
+          "cream": 136,
+          "white": 0
+        }
+      },
+      "eye": [
+        22,
+        50
+      ],
+      "sourceSha256": "597835a8fa5a655fad53f7dd58b112a0e214ab06f7882f083ed82d5ddc1e1ac5"
+    },
+    "panic": {
+      "frames": 1,
+      "normalisation": {
+        "height": 20,
+        "width": 84,
+        "offset": [
+          6,
+          60
+        ],
+        "paletteCounts": {
+          "ink": 328,
+          "orange": 568,
+          "tip": 211,
+          "cream": 86,
+          "white": 0
+        }
+      },
+      "eye": [
+        14,
+        73
+      ],
+      "sourceSha256": "fc90794f3b81c520ce27c132a87f4753b6d5d9cab347091377eac23d98046c76"
+    },
+    "thinking": {
+      "frames": 1,
+      "normalisation": {
+        "height": 77,
+        "width": 49,
+        "offset": [
+          20,
+          3
+        ],
+        "paletteCounts": {
+          "ink": 557,
+          "orange": 741,
+          "tip": 369,
+          "cream": 368,
+          "white": 1
+        }
+      },
+      "eye": [
+        52,
+        10
+      ],
+      "sourceSha256": "89f5d212fad50f98350b69a6f73874e2e97782c48afde8f84da9ab454fa259c9"
+    }
+  },
+  "headLandmark": {
+    "startle": [
+      26,
+      49
+    ],
+    "panic": [
+      18,
+      72
+    ],
+    "thinking": [
+      56,
+      9
+    ]
+  },
+  "pictograms": {
+    "alert": {
+      "offsetFromHead": [
+        8,
+        -24
+      ],
+      "sha256": "5b40e5a88a3a2c11445dad7917a8b5b5b016dc605421ac1536ef1b9e04480b7d"
+    },
+    "sweat": {
+      "offsetFromHead": [
+        4,
+        -13
+      ],
+      "sha256": "0c9317fd0397e6b30949f7c8deab128b7d2c922ae9bb6f3795b7b99c98150d2d"
+    },
+    "think1": {
+      "offsetFromHead": [
+        -12,
+        -11
+      ],
+      "sha256": "29120d4368dfcd789ac2fa01ca4b073ffc502eabc50b295e90f69a6c59c0f42d"
+    },
+    "think2": {
+      "offsetFromHead": [
+        -20,
+        -19
+      ],
+      "sha256": "cbab9bc1038cf4f5757de8c5dd4998485aad50f80dfec56b7a9d50f658f31d88"
+    },
+    "think3": {
+      "offsetFromHead": [
+        -30,
+        -30
+      ],
+      "sha256": "80de470ca847ae4b4d426207b3cead053e1691a3cefd1602803c1d3ba5eb53eb"
+    }
+  },
+  "strip": {
+    "file": "poses.png",
+    "order": [
+      "startle",
+      "panic",
+      "thinking"
+    ],
+    "sha256": "8f7a22ef29cc25d516caae8270ff4525b625f13b6e109edad6b4bd0f420a24ec"
+  }
+}
