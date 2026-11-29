@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {compileSequence,sequenceFrame} from './model.ts';
+const frames=48, fps=24;
+const track={width:1600,height:900,fps,frames:Array.from({length:frames},(_,frame)=>({frame,anchors:{panel:{x:800,y:0,width:400,height:450},'clip.moving':{x:frame*10,y:450,width:100,height:100},'lane.words':{x:400,y:600,width:200,height:100}}}))};
+const spec={world:{width:2,height:1},panels:[{id:'app',kind:'video',asset:'capture',rect:{x:0,y:0,width:2,height:1},sourceEnd:2}],camera:[{at:0,center:{x:1,y:.5}},{at:1,mode:'follow',target:'app:clip.moving',duration:1,easing:'settle'}],actor:{start:{x:0,y:0},cues:[{at:0,action:'run',duration:1,to:'app:lane.words'}]}};
+const compile=(s=spec,t=track)=>compileSequence(s,1600,900,fps,frames,{capture:t});
+test('maps sampled app anchors and actor endpoint into the fitted panel',()=>{const c=compile();const p=sequenceFrame(c,36);assert.ok(Math.abs(p.camera.center.x-(410/1600+.5))<1e-8);const actor=sequenceFrame(c,24).mink;assert.ok(actor);assert.ok(Math.abs(actor.state.point.x-(.5+((500/1600+.5)-sequenceFrame(c,24).camera.center.x)))<1e-8);assert.notDeepEqual(sequenceFrame(c,30).camera.center,sequenceFrame(c,40).camera.center);});
+test('rejects missing tracks, missing frames and missing names before sampling',()=>{assert.throws(()=>compileSequence(spec,1600,900,fps,frames),/anchor track/);assert.throws(()=>compile(spec,{...track,frames:track.frames.filter((_,i)=>i!==30)}),/Missing App anchor/);assert.throws(()=>compile({...spec,camera:[{at:0,target:'app:absent'}]}),/Missing App anchor/);});
+test('default smoothstep remains distinct from settle easing',()=>{const c=compile(),other=compile({...spec,camera:[spec.camera[0],{...spec.camera[1],easing:'smooth'}]});assert.notDeepEqual(sequenceFrame(c,12).camera.center,sequenceFrame(other,12).camera.center);});

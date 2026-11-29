@@ -16,7 +16,7 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
- w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};finished=set();pending=list(by)
+ w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};capture_tracks={};finished=set();pending=list(by)
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
  cursor=0
  for id in m['cut']:
@@ -43,7 +43,9 @@ def render_project(root,manifest):
     assert count(tmp)==n,(id,count(tmp),n)
     os.replace(tmp,dest)
    finally:tmp.unlink(missing_ok=True)
-   if row.get('publishAsset'):shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
+   if row.get('publishAsset'):
+    shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
+    capture_tracks[row['publishAsset']]=read(cached/'full/anchors.json')
    if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
    print('APP DEMO',id,'reused' if reused else 'captured',flush=True)
    return id
@@ -51,6 +53,9 @@ def render_project(root,manifest):
   if row.get('recipe')=='agent-reply':
    s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
+  if engine=='continuous-sequence':
+   available={p['asset']:capture_tracks[p['asset']] for p in s['params']['panels'] if p.get('asset') in capture_tracks}
+   if available:s['anchors']=available
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
   if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)
   else:

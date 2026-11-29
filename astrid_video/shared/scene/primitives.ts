@@ -4,6 +4,7 @@ export type Bounds={x:number;y:number;width:number;height:number};
 export type Point={x:number;y:number};
 export const clamp01=(v:number)=>Math.max(0,Math.min(1,v));
 export const ease=(v:number)=>{const p=clamp01(v);return p*p*(3-2*p);};
+export const settleEase=(v:number)=>{const p=clamp01(v);return 1-Math.pow(1-p*p,3);};
 export const mix=(a:number,b:number,t:number)=>a+(b-a)*t;
 export function interpolateBounds(a:Bounds,b:Bounds,t:number,round=false):Bounds{
  const r={x:mix(a.x,b.x,t),y:mix(a.y,b.y,t),width:mix(a.width,b.width,t),height:mix(a.height,b.height,t)};

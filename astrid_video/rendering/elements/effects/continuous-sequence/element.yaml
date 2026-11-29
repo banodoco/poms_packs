@@ -16,7 +16,7 @@ metadata:
     Ordinary cuts remain available.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:ad9d0c8bbcefc1f4ed2665e9fba9d7d56d1848ea159ddd50f1223de210ed1e2d
+  sourceClosureSha256: sha256:8a16dcc0414aebfd59a3fcd938cf717306cb63bff01947fb0d385ba550d067be
 defaults:
   theme: day
   world:

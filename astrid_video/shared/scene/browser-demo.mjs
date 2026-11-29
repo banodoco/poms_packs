@@ -404,11 +404,11 @@ export function browserFocus(plan,previousBox,nextBox){
  return null;
 }
 
-/** Modest camera reframing derived from the spotlight and real viewport. The host
- * may composite it editorially; never resize/recreate app chrome to achieve a zoom. */
-export function browserCamera(focus,width,height,maxZoom=1.05){
+// Preserve the legacy fixture's authored spotlight framing. Modern captures stay
+// unscaled; their camera belongs to the sequence that uses the captured film.
+function legacyCamera(focus,width,height){
  if(!focus)return {scale:1,x:0,y:0};
- const scale=mix(1,maxZoom,focus.opacity),b=focus.box;
+ const scale=mix(1,1.05,focus.opacity),b=focus.box;
  return {scale,x:Math.max(width*(1-scale),Math.min(0,width/2-(b.x+b.width/2)*scale)),y:Math.max(height*(1-scale),Math.min(0,height/2-(b.y+b.height/2)*scale))};
 }
 
@@ -427,7 +427,7 @@ export async function captureBrowserDemo(project,host,{onFrame=()=>{}}={}){
   if(identity===null)identity=key;check(identity===key,'Workspace or player remounted at '+frame);
   const nextBox=plan.view.focus==='none'?null:observed.anchors[plan.view.focus];
   check(plan.view.focus==='none'||nextBox,'Missing focus anchor '+plan.view.focus);
-  const focus=project.kind==='modern'?(nextBox?{box:nextBox,opacity:1}:null):browserFocus(plan,previousBox,nextBox),camera=browserCamera(focus,snapshot.width,snapshot.height);
+  const focus=project.kind==='modern'?(nextBox?{box:nextBox,opacity:1}:null):browserFocus(plan,previousBox,nextBox),camera=project.kind==='modern'?{scale:1,x:0,y:0}:legacyCamera(focus,snapshot.width,snapshot.height);
   await host.capture({plan,snapshot,focus,camera});
   lastBox=nextBox;lastFocus=plan.view.focus;const record={frame,beat:plan.beat.id,sourceFrame:observed.sourceFrame,snapshot,focus,camera};records.push(record);await onFrame(record);
  }
