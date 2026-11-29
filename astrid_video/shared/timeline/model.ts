@@ -1,7 +1,7 @@
 import {mix as lerp,interpolateBounds} from '../scene/primitives.ts';
 import {Tissue,swarm,ease,clamp01,type Bounds,type Cell} from '../organism.ts';
 import {resolveStyle,type ColorSettings} from '../style.ts';
-import type {MediaSettings} from '../media.ts';
+import {mediaFor,validateVideoRange,type MediaSettings} from '../media.ts';
 export type Track={id:string;label:string;kind?:'picture'|'graphics'|'audio'|'other';color?:string};
 export type TimelineItem={id:string;track:string;at:number;duration:number;label:string;kind:'image'|'video'|'label';asset?:string;sourceStart?:number;arrival?:number;initiallyDocked?:boolean;entryRect?:Bounds;color?:string};
 export type Revision={at:number;duration:number;clips:{id:string;at?:number;duration?:number;asset?:string;label?:string}[]};
@@ -26,7 +26,8 @@ export function compileTimeline(input:Settings,mode:Mode,width:number,height:num
  const players=input.players??[];if(!Array.isArray(players)||players.length>3)throw Error('Use zero to three players');
  if(!Array.isArray(input.tracks)||input.tracks.length<1||input.tracks.length>8)throw Error('Use one to eight tracks');
  if(!Array.isArray(input.clips)||input.clips.length<1||input.clips.length>16)throw Error('Use one to sixteen clips');
- const buildUp=input.buildUp;if(buildUp&&(typeof buildUp!=='object'||Array.isArray(buildUp)||Object.keys(buildUp).some(k=>!['initial','order'].includes(k))))throw Error('Invalid build-up');if(buildUp&&mode!=='assemble')throw Error('Build-up requires assemble mode');
+ const buildUp=input.buildUp;if(buildUp!==undefined&&(!buildUp||typeof buildUp!=='object'||Array.isArray(buildUp)||Object.keys(buildUp).some(k=>!['initial','order'].includes(k))))throw Error('Invalid build-up');if(buildUp&&mode!=='assemble')throw Error('Build-up requires assemble mode');
+ if(buildUp&&(['initial','order'] as const).some(k=>buildUp[k]!==undefined&&!Array.isArray(buildUp[k])))throw Error('Invalid build-up');
  const names=input.clips.map(c=>c.id);const initial=buildUp?.initial??[];const order=buildUp?.order??[...input.clips].sort((a,b)=>a.at-b.at||a.id.localeCompare(b.id)).filter(c=>!initial.includes(c.id)).map(c=>c.id);
  if(buildUp){for(const list of [initial,order])if(!Array.isArray(list)||new Set(list).size!==list.length||list.some(x=>!names.includes(x)))throw Error('Unknown or duplicate build-up clip');if(initial.some(x=>order.includes(x))||initial.length+order.length!==names.length)throw Error('Build-up must account for every clip');}
  const scale=Math.min(width/1280,height/720),margin=width*.055,titleY=height*.035,pool=rect(margin,height*.139,width-2*margin,height*.372),timeline=rect(margin,height*.56,width-2*margin,height*.368),labelW=Math.min(timeline.width*.22,Math.max(68*scale,123*scale)),rulerHeight=Math.max(19*scale,14),rowStart=timeline.y+rulerHeight,rowH=(timeline.height-rulerHeight)/input.tracks.length;
@@ -60,18 +61,21 @@ export function compileTimeline(input:Settings,mode:Mode,width:number,height:num
  for(const t of tracks){const a=clips.filter(c=>c.track===t.id).sort((x,y)=>x.at-y.at);for(let i=1;i<a.length;i++)if(a[i].at<a[i-1].at+a[i-1].duration-1e-7)throw Error(`Overlapping clips on track ${t.id}`);}
  // Revisions are ordered, non-overlapping atomic states; each starts from the
  // preceding state, so omitted fields preserve the last authored value.
- if(input.revision&&input.revisions)throw Error('Use revision or revisions, not both');
+ if(input.revision!==undefined&&input.revisions!==undefined)throw Error('Use revision or revisions, not both');
+ if(input.revisions===null||input.revision===null)throw Error('Invalid revisions');
  const revisions=input.revisions??(input.revision?[input.revision]:[]);
  if(!Array.isArray(revisions)||revisions.length>32)throw Error('Invalid revisions');
  const states=clips.map(c=>({...c}));
  const compiledRevisions=revisions.map((revision,index)=>{
   if(mode!=='assemble')throw Error('Revision requires assemble mode');
-  num(revision.at,'revision.at',index?revisions[index-1].at+revisions[index-1].duration:Math.max(...clips.map(c=>c.arrival)),sceneSeconds-1/fps);
+  if(!revision||typeof revision!=='object'||Array.isArray(revision)||Object.keys(revision).some(k=>!['at','duration','clips'].includes(k)))throw Error('Invalid revision');
+  const earliest=index?revisions[index-1].at+revisions[index-1].duration:Math.max(...clips.map(c=>c.arrival));
+  num(revision.at,'revision.at',0,sceneSeconds-1/fps);if(revision.at<earliest-1e-7)throw Error('Invalid revision.at: overlapping revisions');
   num(revision.duration,'revision.duration',1/fps,sceneSeconds-revision.at-1/fps);
   if(!Array.isArray(revision.clips)||!revision.clips.length||revision.clips.length>clips.length)throw Error('Invalid revision clips');
   const before=tracks.map(t=>states.filter(c=>c.track===t.id).sort((a,b)=>a.at-b.at).map(c=>c.id));
   const changes:Record<string,{at:number;duration:number;asset?:string;label:string;to:Bounds;from:Bounds}>=Object.create(null);
-  for(const patch of revision.clips){const old=states.find(c=>c.id===patch.id);if(!old||changes[patch.id])throw Error('Unknown or duplicate revision clip');
+  for(const patch of revision.clips){if(!patch||typeof patch!=='object'||Array.isArray(patch)||Object.keys(patch).some(k=>!['id','at','duration','asset','label'].includes(k))||Object.values(patch).some(v=>v===null))throw Error('Invalid revision clip');const old=states.find(c=>c.id===patch.id);if(!old||changes[patch.id])throw Error('Unknown or duplicate revision clip');
    const at=num(patch.at??old.at,'revision clip at',0,duration),length=num(patch.duration??old.duration,'revision clip duration',1/fps,duration);if(at+length>duration+1e-7)throw Error('Revision exceeds timeline');
    const asset=patch.asset??old.asset;if(patch.asset!==undefined){if(old.kind==='label')throw Error('Label clip cannot receive media');id(patch.asset,'revision asset');}
    const bx=x0+span*at/duration,be=x0+span*(at+length)/duration,gap=Math.min(2*scale,(be-bx)*.12);
@@ -101,8 +105,8 @@ export function timelineFrame(c:Compiled,frame:number){
  const blocks=c.clips.filter(clip=>!c.buildUp||clip.initiallyDocked||seconds>=clip.start).map(clip=>{
   const p=c.mode==='play'||clip.initiallyDocked?1:clamp01((seconds-clip.start)/Math.max(1e-9,clip.arrival-clip.start)),e=ease(p);
   let updated:{at:number;duration:number;asset?:string;label:string}=clip,change:typeof c.compiledRevisions[number]['changes'][string]|undefined,r=0;
-  for(const rev of c.compiledRevisions){const next=rev.changes[clip.id];if(!next||seconds<rev.at)continue;change=next;r=clamp01((seconds-rev.at)/rev.duration);if(r===1)updated=next;else break;}
-  const box=change&&r>0?between(change.from,change.to,ease(r)):between(clip.from,clip.to,e);if(p>0&&p<1)box.y-=Math.round(Math.sin(Math.PI*p)*c.height*.035);
+  for(const rev of c.compiledRevisions){const next=rev.changes[clip.id];if(!next||seconds<rev.at-1e-7)continue;change=next;r=seconds>=rev.at+rev.duration-1e-7?1:clamp01((seconds-rev.at)/rev.duration);if(r===1)updated=next;else break;}
+  const box=change?between(change.from,change.to,ease(r)):between(clip.from,clip.to,e);if(p>0&&p<1)box.y-=Math.round(Math.sin(Math.PI*p)*c.height*.035);
   const moving=(p>0&&p<1)||(r>0&&r<1),active=playing&&p===1&&timelineTime>=updated.at&&timelineTime<updated.at+updated.duration;
   if(moving&&c.intensity>0){const effort=Math.sin(Math.PI*(r>0&&r<1?r:p)),dx=r>0&&change?change.to.x-change.from.x:clip.to.x-clip.from.x,dy=r>0&&change?change.to.y-change.from.y:clip.to.y-clip.from.y,mag=Math.max(1,Math.hypot(dx,dy));swarm(tissue,box,frame,c.fps,c.seed,clip.index,effort,c.intensity*Math.min(1,effort*2.8),{x:dx/mag,y:dy/mag},1,c.spread,c.flow,effort);}
   return {entry:!!clip.entryRect,id:clip.id,track:clip.track,kind:clip.kind,asset:updated.asset,label:updated.label,color:clip.color,box,p,active,moving,sourceFrame:clip.kind==='video'?Math.max(0,Math.floor((clip.sourceStart+(active?Math.max(0,timelineTime-updated.at):0))*c.fps+1e-7)):0};
@@ -114,3 +118,12 @@ export function timelineFrame(c:Compiled,frame:number){
  return {chromeOpacity:c.entryChromeSeconds?ease(seconds/c.entryChromeSeconds):1,frame,seconds,playing,timelineTime,playhead:c.x0+c.span*timelineTime/c.duration,playerOpacity:c.mode==='play'?1:ease((seconds-c.playbackAt+.12)/.25),blocks,cells,players:c.panels.map(p=>({...p,sourceFrame:Math.round(p.sourceStart*c.fps)+Math.max(0,Math.floor(timelineTime*c.fps+1e-7))})),assembled:blocks.filter(b=>b.p===1).length};
 }
 export type TimelineFrame=ReturnType<typeof timelineFrame>;
+
+/** Preflight every revision, including intermediate replacements and source ranges. */
+export function validateRevisionMedia(c:Compiled,input:MediaSettings,fps:number){
+ for(const revision of c.compiledRevisions)for(const item of c.clips){
+  const change=revision.changes[item.id];if(!change||item.kind==='label')continue;
+  const media=mediaFor(input,change.asset!,item.kind);
+  if(item.kind==='video')validateVideoRange(media,item.sourceStart,item.sourceStart+change.duration,fps);
+ }
+}

@@ -17,7 +17,7 @@ metadata:
     timeline tracks, then a supplied rendered video plays above the completed edit.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:290d3092815887888c6d02ae66ac19d1dfd325c3dec264f7db815ec635fe93f3
+  sourceClosureSha256: sha256:0522a4b2638c592c9c0a017f410c899bde85c36d2ddc639fc4764211dbc08a94
 defaults:
   theme: day
   title: The edit takes shape.
@@ -375,6 +375,10 @@ schema:
   - timelineDuration
   - tracks
   - clips
+  not:
+    required:
+    - revision
+    - revisions
 runtime:
   adapter: remotion
 dependencies: {}
