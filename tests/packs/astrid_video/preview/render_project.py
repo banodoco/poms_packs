@@ -1,11 +1,12 @@
 """Declarative offline project runner; domain renderers own scene appearance."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import argparse,json,subprocess as sp,shutil,hashlib
+import argparse,json,subprocess as sp,shutil,hashlib,os
 from render_scene import plan,render_boundary
+from quadtree_drift import options
 P=Path(__file__).resolve().parent
 
-def run(*a):sp.run([str(x) for x in a],check=True)
+def run(*a,env=None):sp.run([str(x) for x in a],check=True,env=env)
 def read(p):return json.loads(p.read_text())
 def write(p,o):p.write_text(json.dumps(o,indent=2)+'\n')
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -14,7 +15,10 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
+ keys=('backgroundTreatment','driftSpeed','driftOpacity','showConnections','excludeObjects')
+ default=options({k:m[k] for k in keys if k in m})
  w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};finished=set();pending=list(by)
+ materials={id:options({**default,**{k:s[k] for k in keys if k in s}}) for id,s in by.items()}
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
  cursor=0
  for id in m['cut']:
@@ -23,17 +27,18 @@ def render_project(root,manifest):
  def length(id):return by[id]['endFrame']-by[id]['startFrame']
  def endpoint(id,frame):
   s=specs[id];engine={'agent-at-work':'activity','living-composition':'composition','timeline-assembly':'timeline'}[by[id]['engine']]
-  return dict(source=dict(engine=engine,params=s['composition'] if engine=='composition' else s['params'],**({'mode':s.get('mode','assemble')} if engine=='timeline' else {})),frames=length(id),frame=frame)
+  return dict(source=dict(engine=engine,params=s['composition'] if engine=='composition' else s['params'],**({'mode':s.get('mode','assemble')} if engine=='timeline' else {})),frames=length(id),frame=frame,material=materials[id])
  def render(id):
   row=by[id];n=length(id);s=read(root/row['spec']);dest=root/row['output'];engine=row['engine'];path=resolved/(id+'.json');assert round(s.get('duration',n/fps)*fps)==n
   if row.get('recipe')=='agent-reply':
    s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
-  if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)
+  env={**os.environ,'ASTRID_VIDEO_MATERIAL_OPTIONS':json.dumps(materials[id])}
+  if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets,env=env)
   else:
    renderer={'living-composition':'render_composition.py','continuous-sequence':'render_sequence.py','agent-at-work':'render_activity.py','timeline-assembly':'render_timeline.py'}[engine]
-   run('python',P/renderer,path,dest,*([assets,w,h,fps] if engine=='continuous-sequence' else [w,h,fps,assets]))
+   run('python',P/renderer,path,dest,*([assets,w,h,fps] if engine=='continuous-sequence' else [w,h,fps,assets]),env=env)
   assert count(dest)==n,(id,count(dest),n)
   if row.get('entry'):
    e=row['entry'];k=e['frames'];src=e['from'];assert 1<k<n
