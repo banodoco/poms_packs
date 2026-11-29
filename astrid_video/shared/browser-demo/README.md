@@ -21,7 +21,7 @@ astrid_video/shared/browser-demo/local.sh /path/to/astrid-app /path/to/output fu
 
 Use `serve` to open the interactive editor at the printed URL, `smoke` to capture a settled still per clip, or `full` to run smoke and encode `full/timeline-archive.mp4`. Set `ASTRID_DEMO_HEADFUL=1` to watch Chrome capture or `ASTRID_DEMO_PORT` to change the port from 2222. Add `--theme light` or `--hide-chat` to change the presentation.
 
-The launcher verifies the embedded media hash and preserves the timeline's authored cuts and trims. It supports `astrid.timeline/1` exports and a range covered by sequential clips from one embedded MP4 or WebM. The default range is up to six seconds from the start. Output is a silent screen recording. Shot placements, extension elements, archived transcripts and multi-asset playback are outside this first implementation.
+The browser reader verifies each embedded media hash and loads supported multi-asset `astrid.timeline/1` exports, including one transcript source per asset. The default range is up to six seconds from the start. Output is a silent screen recording. Multiple transcript sources for one asset, shot placements, and the `frame-overlay` and `end-spanning-layer` effects are rejected: the effects' nested media lacks readiness markers. Standalone `slide-up`, `fade`, `fade-up`, `scale-in`, `slide-left`, and `type-on` animation wrappers are also rejected because the App registry cannot render them with the current host adapter. Unsupported host elements also fail preflight. These limits follow the [host decision](https://github.com/banodoco/astrid-dev/issues/2141#issuecomment-7253921421) and the [animation decision](https://github.com/banodoco/astrid-dev/issues/2141#issuecomment-7254069758).
 
 ## Capture authored fixtures
 

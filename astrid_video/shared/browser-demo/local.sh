@@ -171,7 +171,7 @@ fi
 mkdir -p "$app/examples"
 stage=$(mktemp -d "$app/examples/astrid-video-demo-XXXXXX")
 mkdir "$stage/demos"
-cp "$here/index.html" "$here/entry.tsx" "$here/demo-types.ts" "$here/workspace-loader.html" "$here/workspace-loader.ts" "$stage/"
+cp "$here/index.html" "$here/entry.tsx" "$here/demo-types.ts" "$here/workspace-loader.html" "$here/workspace-loader.ts" "$here/readiness-policy.mjs" "$stage/"
 definition_dir="$stage/demos/$demo"
 if [[ -n $timeline_archive ]]; then
   mkdir "$definition_dir"

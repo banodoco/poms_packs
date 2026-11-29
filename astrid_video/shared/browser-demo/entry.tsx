@@ -2,6 +2,14 @@ import {useSyncExternalStore} from 'react';
 import {ConversationPresentation, type ConversationItem} from '@/shared/components/conversation/index.ts';
 import {getClipDurationInFrames, getClipTimelineDuration, secondsToFrames} from '@/tools/video-editor/lib/config-utils.ts';
 import {canonicalizeTimelinePair} from '@/tools/video-editor/lib/timeline-domain.ts';
+import {boundCanonicalConfigClips} from '@/tools/video-editor/lib/canonicalRenderBounds.ts';
+import {isGeneratedRemotionModuleClip} from '@/tools/video-editor/lib/generated-lanes.ts';
+import {continuousEffects} from '@/tools/video-editor/effects/index.tsx';
+import {clipSequenceTiming} from '@/tools/video-editor/compositions/ClipTransition.tsx';
+import {transitionReferenceFrames,transitionReferenceId} from '@/tools/video-editor/lib/transition-reference.ts';
+import {resolveTransition} from '@/tools/video-editor/transitions/catalog.ts';
+import {clipOpacity} from '@banodoco/timeline-composition/evaluation';
+import type {ResolvedTimelineClip} from '@/tools/video-editor/types/index.ts';
 import {setPreviewPlaybackPreferences} from '@/tools/video-editor/components/PreviewPanel/previewPlaybackPreferences.ts';
 import {mountAstridDemo, contract, type DemoFocus, type DemoController} from '@/app/demo/index.tsx';
 import {ASTRID_EDITOR_EXTENSIONS} from '@astrid/packs/rendering/editor/catalog';
@@ -111,12 +119,8 @@ function identity(element: Element) {
 type ObservedClip={id:string;track:string;at:number;duration:number;asset?:string};
 let desiredClips:readonly ObservedClip[]=startupConfig.clips.map(clip=>({id:clip.id,track:clip.track,at:clip.at,duration:getClipTimelineDuration(clip),...(clip.asset?{asset:clip.asset}:{})}));
 const rendersMedia=(clip:{clipType?:string;elementRef?:{kind?:string}})=>clip.elementRef?.kind==='animation'||((!clip.elementRef||clip.elementRef.kind==='transition')&&(!clip.clipType||['media','hold','image'].includes(clip.clipType)));
-let imageClips:{id:string;start:number;end:number;src:string}[]=stepped&&modern?startupConfig.clips.flatMap(clip=>{
- const track=workspace.seed.config.tracks?.find(item=>item.id===clip.track),asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
- if(!rendersMedia(clip)||track?.role==='source'||track?.kind==='audio'||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type?.startsWith('image'))return [];
- if(!asset.file)throw Error(`Image clip ${clip.id} has no file`);
- const start=Math.max(0,secondsToFrames(clip.at,sourceFps));return [{id:clip.id,start,end:start+getClipDurationInFrames(clip,sourceFps),src:new URL(asset.file,document.baseURI).href}];
-}):[];
+type MediaOccurrence={id:string;start:number;end:number;src:string;visible:(frame:number)=>boolean};
+let imageClips:MediaOccurrence[]=[];
 const visibleElement=(element:HTMLElement)=>{
  for(let node:HTMLElement|null=element;node;node=node.parentElement){const style=getComputedStyle(node);if(node.hidden||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return false;}
  const rect=element.getBoundingClientRect();return rect.width>0&&rect.height>0;
@@ -129,15 +133,44 @@ const equalClips=(actual:readonly ObservedClip[],expected:readonly ObservedClip[
 
 // Markers have no clip id, so require a one-for-one URL multiset for all
 // active video clip IDs. This also catches one missing marker among valid ones.
-let videoClips = stepped ? startupConfig.clips.flatMap(clip => {
-  const track = workspace.seed.config.tracks?.find(track => track.id === clip.track);
-  if ((modern&&(!rendersMedia(clip)||track?.kind==='audio'))||track?.role==='source'||!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
-  const asset = workspace.seed.registry?.assets[clip.asset];
-  if (!asset?.type?.startsWith('video')) return [];
-  if (!asset.file) throw Error(`Video clip ${clip.id} has no file`);
-  const start = Math.max(0, secondsToFrames(clip.at, sourceFps));
-  return [{id:clip.id, start, end:start + getClipDurationInFrames(clip, sourceFps), src:new URL(asset.file, document.baseURI).href}];
-}) : [];
+let videoClips:MediaOccurrence[]=[];
+function setModernMedia(authored:readonly ResolvedTimelineClip[]){
+ const clips=boundCanonicalConfigClips(authored);
+ const videos:MediaOccurrence[]=[],images:MediaOccurrence[]=[];
+ const sorted=new Map<string,ResolvedTimelineClip[]>();
+ for(const clip of clips){if(clip.clipType==='automation'||(clip.clipType==='effect-layer'&&!clip.elementRef&&!isGeneratedRemotionModuleClip(clip)))continue;const items=sorted.get(clip.track)??[];items.push(clip);sorted.set(clip.track,items);}
+ for(const items of sorted.values())items.sort((a,b)=>a.at-b.at);
+ for(const clip of clips){
+  const track=workspace.seed.config.tracks?.find(item=>item.id===clip.track),asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
+  if(clip.clipType==='automation'||!rendersMedia(clip)||track?.role==='source'||track?.kind==='audio'||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type||!(/^(video|image)/.test(asset.type)))continue;
+  if(!asset.file)throw Error(`Media clip ${clip.id} has no file`);
+  const siblings=sorted.get(clip.track)!,index=siblings.indexOf(clip),predecessor=index>0?siblings[index-1]:null;
+  const {from,effectiveDuration}=clipSequenceTiming(clip,sourceFps,predecessor);
+  const transition=clip.transition,transitionId=transitionReferenceId(transition);
+  if(transition&&transitionId!=='cross-fade'&&transitionId!=='crossfade'&&transitionId!=='fade')throw Error(`Clip ${clip.id}: transition ${transitionId} has unsupported media visibility`);
+  if((demo.nativeExtensions?.length||effects?.extensions?.length)&&(clip.entrance||clip.exit||clip.continuous))throw Error(`Clip ${clip.id}: extension-provided media visibility cannot be verified`);
+  const entrance=(clip.entrance as {id?:string;type?:string}|undefined)?.id??clip.entrance?.type,exit=(clip.exit as {id?:string;type?:string}|undefined)?.id??clip.exit?.type;
+  if(entrance&&entrance!=='fade')throw Error(`Clip ${clip.id}: entrance ${entrance} has unsupported media visibility`);
+  if(exit&&exit!=='fade-out')throw Error(`Clip ${clip.id}: exit ${exit} has unsupported media visibility`);
+  if(clip.continuous&&!Object.hasOwn(continuousEffects,clip.continuous.type))throw Error(`Clip ${clip.id}: continuous media visibility cannot be verified`);
+  const transitionFrames=transitionReferenceFrames(transition,sourceFps),record=transitionId?resolveTransition(transitionId):undefined;
+  const occurrence:MediaOccurrence={id:clip.id,start:from,end:from+effectiveDuration,src:new URL(asset.file,document.baseURI).href,visible(frame){
+   const local=frame-from;
+   if(transition&&record){const progress=Math.max(0,Math.min(1,local/Math.max(1,transitionFrames)));const style=typeof record.renderer==='function'?(record.renderer as (p:number,params:Record<string,unknown>)=>{opacity?:number})(progress,transition.params??{}):record.renderer as {opacity?:number};if(style.opacity!==undefined&&!Number.isFinite(style.opacity))throw Error(`Clip ${clip.id}: transition opacity cannot be verified`);if(style.opacity===0)return false;}
+   if(entrance==='fade'&&local===0)return false;
+   if(exit==='fade-out'&&local>=getClipDurationInFrames(clip,sourceFps))return false;
+   const opacity=clipOpacity({...clip,opacity:undefined} as never,local,sourceFps);if(!Number.isFinite(opacity))throw Error(`Clip ${clip.id}: fade opacity cannot be verified`);return opacity!==0;
+  }};
+  (asset.type.startsWith('video')?videos:images).push(occurrence);
+ }
+ videoClips=videos;imageClips=images;
+}
+if(stepped&&modern)setModernMedia(startupConfig.clips);
+else if(stepped)videoClips=startupConfig.clips.flatMap(clip=>{
+ const track=workspace.seed.config.tracks?.find(item=>item.id===clip.track),asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
+ if(track?.role==='source'||!clip.asset||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type?.startsWith('video'))return [];
+ if(!asset.file)throw Error(`Video clip ${clip.id} has no file`);const start=Math.max(0,secondsToFrames(clip.at,sourceFps));return [{id:clip.id,start,end:start+getClipDurationInFrames(clip,sourceFps),src:new URL(asset.file,document.baseURI).href,visible:()=>true}];
+});
 function checkPresented(expected: readonly {id:string;src:string}[], actual: readonly {src:string;frame:string|null;decoded:boolean}[], frame:number, failures:readonly string[]) {
   if ((!modern && !expected.length) || failures.some(id => expected.some(clip => clip.id === id))) return false;
   const remaining = [...actual];
@@ -153,7 +186,7 @@ function readiness(frame: number) {
     const marker = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame="true"]`)).find(item => item.dataset.previewPresentedFrame === String(frame) && item.dataset.previewMediaSrc && new URL(item.dataset.previewMediaSrc, document.baseURI).href === source);
     return {ready:Boolean(marker),marker,observed:null,media:undefined};
   }
-  const expected = videoClips.filter(clip => clip.start <= frame && frame < clip.end);
+  const expected = videoClips.filter(clip => clip.start <= frame && frame < clip.end && clip.visible(frame));
   const observed=modern?controller().observePreview?.():null;
   const markers = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame]`))
     .filter(marker => {
@@ -171,7 +204,7 @@ function readiness(frame: number) {
     });
   const actual = markers.map(marker => ({src:new URL(marker.dataset.previewMediaSrc ?? '', document.baseURI).href,frame:marker.dataset.previewPresentedFrame ?? null,decoded:marker.dataset.previewDecodedFrame === 'true'}));
   const failures = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-clip-id][data-media-state="error"]`)).map(node=>node.dataset.clipId ?? '');
-  const expectedImages=imageClips.filter(clip=>clip.start<=frame&&frame<clip.end);
+  const expectedImages=imageClips.filter(clip=>clip.start<=frame&&frame<clip.end&&clip.visible(frame));
   const images=Array.from(document.querySelectorAll<HTMLImageElement>(`${preview} img[data-media-state]`)).filter(visibleElement);
   const remaining=[...images];
   const imagesReady=expectedImages.every(clip=>{const index=remaining.findIndex(image=>image.dataset.mediaState==='ready'&&image.complete&&image.naturalWidth>0&&new URL(image.currentSrc||image.src,document.baseURI).href===clip.src);if(index<0)return false;remaining.splice(index,1);return true;})&&remaining.length===0&&!failures.some(id=>expectedImages.some(clip=>clip.id===id));
@@ -233,17 +266,12 @@ const appDemo = {
     conversation=frame.conversation;draft=frame.draft;chatSnapshot={conversation,draft};for(const notify of subscribers)notify();
     if(frame.timeline){
       desiredClips=frame.timeline.clips.map(clip=>{const original=workspace.seed.config.clips.find(item=>item.id===clip.id);if(!original)throw Error(`Unknown clip ${clip.id}`);return {...clip,track:original.track,...(clip.asset===undefined&&original.asset?{asset:original.asset}:{})};});
-      const media=desiredClips.flatMap(clip=>{
-        const original=workspace.seed.config.clips.find(item=>item.id===clip.id);
-        const track=workspace.seed.config.tracks?.find(item=>item.id===original?.track);
-        const asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
-        if(track?.role==='source'||track?.kind==='audio'||!original||!rendersMedia(original)||original.enabled===false||original.active===false||original.disabled||original.hidden||original.deleted||original.opacity===0||track?.opacity===0||!asset?.type||!(/^(video|image)/.test(asset.type)))return [];
-        if(!asset.file)throw Error(`Clip ${clip.id} has no file`);
-        const start=Math.max(0,secondsToFrames(clip.at,sourceFps));
-        return [{id:clip.id,start,end:start+Math.max(1,secondsToFrames(clip.duration,sourceFps)),src:new URL(asset.file,document.baseURI).href,type:asset.type}];
+      const updated=desiredClips.map(clip=>{const original=startupConfig.clips.find(item=>item.id===clip.id)!;const changed=clip.at!==original.at||Math.abs(clip.duration-getClipTimelineDuration(original))>1e-7;
+        if(!changed)return {...original,asset:clip.asset};
+        if(original.app?.canonicalTiming)throw Error(`Clip ${clip.id}: revised canonical timing cannot be verified`);
+        return {...original,at:clip.at,asset:clip.asset,hold:clip.duration,speed:1,from:undefined,to:undefined};
       });
-      videoClips=media.filter(clip=>clip.type.startsWith('video'));
-      imageClips=media.filter(clip=>clip.type.startsWith('image'));
+      setModernMedia(updated);
     }
   },
   flushPreview: () => controller().flushPreview?.() ?? false,

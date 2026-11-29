@@ -1,3 +1,4 @@
+import {unsupportedStandaloneAnimation,unsupportedNestedMediaEffect} from './readiness-policy.mjs';
 import {readTimelineArchive} from '@/app/demo/index.tsx';
 import {PUBLIC_ASTRID_ELEMENT_HOST} from '@/pages/Home/astrid-public-host.tsx';
 import {BUILTIN_CLIP_TYPES} from '@/sdk/video/timeline/clipTypes.ts';
@@ -34,8 +35,12 @@ Object.assign(window, {astridWorkspaceLoader:{
   const unmatched=[...declared];for(const row of actual.values()){const i=unmatched.findIndex(d=>d.kind===row.kind&&d.id===row.id&&d.pinned===row.pinned&&(!row.packId||d.packId===row.packId)&&(!row.pinned||d.revision===row.revision));if(i<0)throw Error(`Archive element inventory differs for ${row.id}`);unmatched.splice(i,1);}if(unmatched.length)throw Error(`Archive has surplus element ${unmatched[0].id}`);
  },
  analyze(workspace:any){
-  const authoredSourceTracks=new Set((workspace.seed.config.tracks??[]).filter((t:any)=>t.role==='source').map((t:any)=>t.id));
+  const authoredSourceTracks=new Set((workspace.seed.config.tracks??[]).filter((t:any)=>t.role==='source'||t.kind==='audio').map((t:any)=>t.id));
   for(const clip of workspace.seed.config.clips){if(authoredSourceTracks.has(clip.track))continue;
+   const ref=clip.elementRef;
+   if(ref?.kind==='animation'&&unsupportedStandaloneAnimation(ref.id))throw Error(`Clip ${clip.id}: standalone animation ${ref.id} has an App registry render error`);
+   const effectId=ref?.kind==='effect'?ref.id:clip.clipType;
+   if(unsupportedNestedMediaEffect(effectId))throw Error(`Clip ${clip.id}: effect ${effectId} lacks media readiness markers`);
    if('element_ref' in clip)throw Error(`Clip ${clip.id} has unsupported element_ref; use elementRef`);
    if('elementRef' in clip){const ref='elementRef' in clip?clip.elementRef:clip.element_ref;if(!ref||typeof ref!=='object'||Array.isArray(ref)||['id','kind','revision'].some(key=>typeof ref[key]!=='string'||!ref[key]))throw Error(`Clip ${clip.id} has malformed element reference`);}
    if(clip.transition){const id=transitionReferenceId(clip.transition);if(!id||!resolveTransition(id))throw Error(`Clip ${clip.id} has unavailable transition ${id}`);}

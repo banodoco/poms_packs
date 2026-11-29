@@ -59,8 +59,8 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  result=call('colour-smoke','smoke','--timeline',root/'colour.astrid','--seconds','1');assert result.returncode==0,result.stdout
  colour_receipt=json.loads((root/'colour-smoke/smoke/smoke-receipt.json').read_text());assert all(not item['media']['videos'] for item in colour_receipt['frameAudit'])
  mid=colour_receipt['observations'][0]['frame'];pixel=Image.open(root/'colour-smoke/smoke/frames'/f'{mid:05}.png').convert('RGB').getpixel((400,250));assert pixel[1]>150 and pixel[1]>pixel[0]*2,pixel
- result=call('pinned-animation','smoke','--timeline',root/'pinned-animation.astrid','--seconds','1');assert result.returncode==0,result.stdout
- pinned_receipt=json.loads((root/'pinned-animation/smoke/smoke-receipt.json').read_text());assert any(item['media']['videos'] for item in pinned_receipt['frameAudit'])
+ result=call('pinned-animation','smoke','--timeline',root/'pinned-animation.astrid','--seconds','1');assert result.returncode and 'standalone animation slide-up' in result.stdout and 'App registry render error' in result.stdout,result.stdout
+ assert not (root/'pinned-animation/smoke/smoke-receipt.json').exists()
  result=call('detached','smoke','--timeline',root/'detached.astrid','--seconds','1');assert result.returncode==0,result.stdout
  detached_receipt=json.loads((root/'detached/smoke/smoke-receipt.json').read_text());assert all(len(item['media']['videos'])==1 for item in detached_receipt['frameAudit'])
  result=call('bad-effect','inspect','--timeline',root/'bad-effect.astrid');assert result.returncode and 'unavailable effect notInstalled' in result.stdout,result.stdout

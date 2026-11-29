@@ -10,7 +10,7 @@ import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,
 export const WAITING_ACTION_LIMIT = 'A waiting action state is not supported by the first cue set; it needs an App presentation change.';
 export function captureLimitsFor(kind){
  const limits=['Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
- if(kind==='modern')limits.push(WAITING_ACTION_LIMIT);
+ if(kind==='modern')limits.push(WAITING_ACTION_LIMIT, 'Archives support one transcript source per asset; multiple sources are rejected.', 'frame-overlay and end-spanning-layer are rejected because their nested media lacks readiness markers.', 'Standalone slide-up, fade, fade-up, scale-in, slide-left and type-on animations are rejected because of App registry render errors.');
  return limits;
 }
 export const STEPPED_WALL_TIME = Date.UTC(2026,0,1,0,10,0);
