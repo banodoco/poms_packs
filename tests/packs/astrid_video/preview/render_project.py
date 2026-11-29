@@ -18,6 +18,8 @@ def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
  w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};capture_tracks={};finished=set();pending=list(by)
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
+ publishers=[s['publishAsset'] for s in m['renderOrder'] if s.get('publishAsset')]
+ if len(publishers)!=len(set(publishers)):raise ValueError('Duplicate published asset')
  cursor=0
  for id in m['cut']:
   row=by[id];assert row['startFrame']==cursor and row['endFrame']>cursor;cursor=row['endFrame']
@@ -54,7 +56,14 @@ def render_project(root,manifest):
    s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
   if engine=='continuous-sequence':
-   available={p['asset']:capture_tracks[p['asset']] for p in s['params']['panels'] if p.get('asset') in capture_tracks}
+   if 'anchors' in s:raise ValueError('Sequence anchor tracks must come from an App demo capture')
+   dependencies=set(row.get('dependsOn',[]));pending_deps=list(dependencies)
+   while pending_deps:
+    dep=pending_deps.pop()
+    for ancestor in by[dep].get('dependsOn',[]):
+     if ancestor not in dependencies:dependencies.add(ancestor);pending_deps.append(ancestor)
+   allowed={by[dep].get('publishAsset') for dep in dependencies if by[dep]['engine']=='app-demo'}
+   available={p['asset']:capture_tracks[p['asset']] for p in s['params']['panels'] if p.get('asset') in allowed and p.get('asset') in capture_tracks}
    if available:s['anchors']=available
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
   if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)

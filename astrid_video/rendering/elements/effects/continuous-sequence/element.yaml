@@ -16,7 +16,7 @@ metadata:
     Ordinary cuts remain available.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:8a16dcc0414aebfd59a3fcd938cf717306cb63bff01947fb0d385ba550d067be
+  sourceClosureSha256: sha256:1a3978cfbdab951bef9a97f9f8910dcc4fc13f67eb891d4b315722324c0f4a4f
 defaults:
   theme: day
   world:
@@ -212,7 +212,9 @@ schema:
             required:
             - x
             - y
-          target: *id005
+          target: &id007
+            type: string
+            pattern: ^(?:[A-Za-z0-9_-]{1,64}|app:[A-Za-z0-9_.-]{1,128})$
           zoom:
             type: number
             minimum: 0.2
@@ -229,6 +231,11 @@ schema:
             minimum: 0
             maximum: 1500
           lead: *id006
+          easing:
+            type: string
+            enum:
+            - smooth
+            - settle
         required:
         - at
       minItems: 1
@@ -298,7 +305,7 @@ schema:
                 - hide
               to:
                 oneOf:
-                - *id005
+                - *id007
                 - *id006
               size:
                 type: number

@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory(prefix="astrid-video-") as tmp:
     for name in ("motion","living","composition","timeline","activity","revision","sequence","link","handoff"):
         run("node",f"preview/test-{name}.cjs")
     run("node","--experimental-strip-types","--test","astrid_video/shared/sequence/app-anchors.test.mjs")
+    run("python","preview/test-sequence-input.py")
     run("python","preview/validate_pack.py")
     run("node","preview/check-source.cjs")
     run("python","tools/source_closure.py")
