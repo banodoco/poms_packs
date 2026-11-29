@@ -20,7 +20,8 @@ try {
   const data=await page.evaluate(()=>window.astridWorkspaceLoader.archive());
   const {timeline,manifest,media,transcripts}=data,parent=timeline.parent,config=parent.config,registry=parent.registry;
   if(timeline.schema_version!==1||!config||!registry?.assets)throw Error('Archive has no supported parent timeline');
-  if(manifest.elements?.length||timeline.shots?.length||timeline.placements?.length)throw Error('Archive elements, shots and placements are not supported by this demo host');
+  if(['shots','placements'].some(key=>timeline[key]!=null&&(typeof timeline[key]!=='object'||Object.keys(timeline[key]).length)))throw Error('Archive shots and placements are not supported by this demo host');
+  await page.evaluate(({elements,bundle})=>window.astridWorkspaceLoader.validateManifest(elements,bundle),{elements:manifest.elements,bundle:timeline});
   if(parent.clips&&JSON.stringify(parent.clips)!==JSON.stringify(config.clips))throw Error('Archive parent clips disagree with config');
   if(!timeline.project_id||!timeline.timeline_id||!parent.name||!manifest.name)throw Error('Archive project or timeline identity is missing');
   const mediaByHash=new Map(media.map(m=>[m.sha256,m]));

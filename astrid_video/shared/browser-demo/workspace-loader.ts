@@ -10,6 +10,29 @@ import {getClipTimelineDuration,getClipDurationInFrames,secondsToFrames} from '@
 import {LIGHT_STUDY_PUBLIC_EXAMPLE} from '@/pages/Home/content/light-study-v1/public-example.ts';
 let archive:Awaited<ReturnType<typeof readTimelineArchive>>;
 Object.assign(window, {astridWorkspaceLoader:{
+ validateManifest(elements:any[],bundle:any){
+  const descriptors=PUBLIC_ASTRID_ELEMENT_HOST.descriptors as readonly any[],seen=new Set<string>(),declared:any[]=[];
+  for(const row of elements){
+   if(!row||typeof row!=='object'||typeof row.packId!=='string'||typeof row.kind!=='string'||!row.kind||typeof row.id!=='string'||!row.id||(row.pinned!==undefined&&typeof row.pinned!=='boolean')||(row.revision!=null&&typeof row.revision!=='string')||(!row.packId&&row.pinned!==false))throw Error('Invalid archive element inventory row');
+   const key=`${row.packId}:${row.kind}:${row.id}`;if(seen.has(key))throw Error(`Duplicate archive element ${row.id}`);seen.add(key);
+   const descriptor=descriptors.find(d=>d.id===row.id&&d.kind===row.kind&&(!row.packId||d.packId===row.packId));
+   let available=!!descriptor;
+   if(!available&&!row.packId&&!row.pinned){
+    if(row.kind==='transition')available=!!resolveTransition(row.id);
+    if(row.kind==='effect')available=!!PUBLIC_ASTRID_ELEMENT_HOST.resolveComponent(row.id,'effect')||Object.hasOwn(PUBLIC_ASTRID_ELEMENT_HOST.sequenceRegistry,row.id);
+    if(row.kind==='animation'){available=Object.hasOwn({...entranceEffects,...exitEffects,...continuousEffects},row.id);if(!available)for(const phase of ['entrance','exit'] as const)try{resolvePreviewAnimationReference({id:row.id},phase,24);available=true;}catch{}}
+   }
+   if(!available)throw Error(`Unavailable archive element ${row.id}`);
+   if(row.pinned&&(!row.revision||descriptor.revision!==row.revision))throw Error(`Unavailable pinned revision for ${row.id}`);
+   declared.push({packId:row.packId,kind:row.kind,id:row.id,pinned:!!row.pinned,revision:row.pinned?row.revision:''});
+  }
+  const actual=new Map<string,any>();const kinds:any={effects:'effect',animations:'animation',transitions:'transition'};
+  const add=(ref:any)=>{if(!ref||typeof ref.id!=='string'||!ref.id)return;const kind=kinds[ref.kind]??ref.kind??'effect';const descriptor=descriptors.find(d=>d.kind===kind&&d.id===ref.id&&(!ref.packId||d.packId===ref.packId));const packId=ref.packId??ref.pack_id??descriptor?.packId??'';const key=`${packId}:${kind}:${ref.id}`,pinned=!!ref.revision,row={packId,kind,id:ref.id,pinned,revision:pinned?ref.revision:''};const old=actual.get(key);if(old?.pinned&&pinned&&old.revision!==row.revision)throw Error(`Conflicting pinned revisions for ${ref.id}`);if(!old||pinned&&!old.pinned)actual.set(key,row);};
+  const media=new Set([...BUILTIN_CLIP_TYPES,'video','audio','image','shot','solid','group']);
+  const visit=(clip:any)=>{const ref='elementRef' in clip?clip.elementRef:clip.element_ref;if(('elementRef' in clip||'element_ref' in clip)&&(!ref||typeof ref!=='object'||!ref.id||!ref.kind||!ref.revision))throw Error('Malformed element reference');if(ref)add(ref);if(typeof clip.clipType==='string'&&!media.has(clip.clipType)&&clip.clipType!==ref?.id)add({kind:'effect',id:clip.clipType});for(const field of ['entrance','exit','continuous','animations','transition']){const values=Array.isArray(clip[field])?clip[field]:[clip[field]];for(const value of values){if(typeof value==='string')add({kind:field==='transition'?'transition':'animation',id:value});else if(value&&typeof value==='object'){add({...value,kind:field==='transition'?'transition':'animation',id:value.id??value.type});if(field!=='transition')for(const child of Object.values(value))if(child&&typeof child==='object'&&(child as any).id)add({...child,kind:'animation'});}}}};
+  const walk=(value:any)=>{if(!value||typeof value!=='object')return;if(Array.isArray(value)){value.forEach(walk);return;}const isClip=['clipType','elementRef','element_ref'].some(k=>k in value);if(isClip)visit(value);else for(const field of ['entrance','exit','continuous','animations','transition'])if(field in value)visit({[field]:value[field]});Object.values(value).forEach(walk);};walk(bundle);
+  const unmatched=[...declared];for(const row of actual.values()){const i=unmatched.findIndex(d=>d.kind===row.kind&&d.id===row.id&&d.pinned===row.pinned&&(!row.packId||d.packId===row.packId)&&(!row.pinned||d.revision===row.revision));if(i<0)throw Error(`Archive element inventory differs for ${row.id}`);unmatched.splice(i,1);}if(unmatched.length)throw Error(`Archive has surplus element ${unmatched[0].id}`);
+ },
  analyze(workspace:any){
   const authoredSourceTracks=new Set((workspace.seed.config.tracks??[]).filter((t:any)=>t.role==='source').map((t:any)=>t.id));
   for(const clip of workspace.seed.config.clips){if(!authoredSourceTracks.has(clip.track)&&clip.transition){const id=transitionReferenceId(clip.transition);if(!id||!resolveTransition(id))throw Error(`Clip ${clip.id} has unavailable transition ${id}`);}}
@@ -17,7 +40,7 @@ Object.assign(window, {astridWorkspaceLoader:{
   const output=projectOutputTimelineConfig({...config,registry:registry.assets}).config;
   const fps=config.output.fps;for(const clip of output.clips){
    if(clip.elementRef){const r=clip.elementRef;const known=PUBLIC_ASTRID_ELEMENT_HOST.descriptors.some(e=>e.id===r.id&&e.kind===r.kind&&e.packId===r.packId&&e.revision===r.revision);if(!known||!PUBLIC_ASTRID_ELEMENT_HOST.resolveComponent(r.id,r.kind,r.packId,r.revision))throw Error(`Clip ${clip.id} has unavailable element ${r.id}`);}
-   else if(clip.clipType&&clip.clipType!=='image'&&!(BUILTIN_CLIP_TYPES as readonly string[]).includes(clip.clipType)&&!PUBLIC_ASTRID_ELEMENT_HOST.resolveComponent(clip.clipType,'effect')&&!PUBLIC_ASTRID_ELEMENT_HOST.sequenceRegistry[clip.clipType])throw Error(`Clip ${clip.id} has unavailable kind ${clip.clipType}`);
+   else if(clip.clipType&&clip.clipType!=='image'&&!(BUILTIN_CLIP_TYPES as readonly string[]).includes(clip.clipType)&&!PUBLIC_ASTRID_ELEMENT_HOST.resolveComponent(clip.clipType,'effect')&&!Object.hasOwn(PUBLIC_ASTRID_ELEMENT_HOST.sequenceRegistry,clip.clipType))throw Error(`Clip ${clip.id} has unavailable kind ${clip.clipType}`);
    const builtins={...entranceEffects,...exitEffects,...continuousEffects};
    for(const phase of ['entrance','exit'] as const){const effect=clip[phase];if(!effect)continue;try{resolvePreviewAnimationReference(effect,phase,fps);}catch(error){const id=effect.id??effect.type;if(!Object.hasOwn(builtins,id)||String(error).includes('phase '))throw Error(`Clip ${clip.id} has unavailable ${phase} ${id}`);}}
    if(clip.continuous&&!Object.hasOwn(builtins,clip.continuous.type))throw Error(`Clip ${clip.id} has unavailable continuous effect ${clip.continuous.type}`);

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Real App browser loader checks; requires an App checkout and Chrome."""
-import hashlib, json, os, subprocess, sys, tempfile, zipfile
+import copy, hashlib, json, os, subprocess, sys, tempfile, zipfile
 from pathlib import Path
 from PIL import Image
 
@@ -17,11 +17,19 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  registry={'assets':{f'a{i}':{'media_id':f'sha256:{h}','type':media[i]['media_type'],'duration':1,'resolution':'320x180'} for i,h in enumerate(hashes)}}
  config={'output':{'resolution':'320x180','fps':24,'file':'out.mp4'},'tracks':[{'id':'V1','kind':'visual','label':'Video'}],'clips':[{'id':f'c{i}','track':'V1','clipType':'media','at':i,'hold':1,'asset':f'a{i}'} for i in range(2)]}
  timeline={'schema_version':1,'project_id':'p','timeline_id':'t','parent':{'name':'Loader timeline','config':config,'registry':registry}}
- def archive(path,bad=False):
+ def archive(path,bad=False,element=False,pinbad=False,shot=False,animation=False):
+  m=copy.deepcopy(manifest);t=copy.deepcopy(timeline)
+  if animation:
+   t['parent']['config']['clips'][0]['continuous']={'type':'ken-burns'}
+   m['elements']=[{'packId':'','kind':'animation','id':'ken-burns','pinned':False,'revision':''}]
+  if shot:t['shots']={'s1':{'payload':{'name':'Child timeline'}}}
+  if element:
+   t['parent']['config']['clips'][1]['transition']={'type':'cross-fade','duration':.2}
+   m['elements']=[{'packId':'rendering','kind':'transition','id':'cross-fade','pinned':pinbad,'revision':'sha256:incorrect' if pinbad else None}]
   with zipfile.ZipFile(path,'w',compression=zipfile.ZIP_STORED) as z:
-   z.writestr('manifest.json',json.dumps(manifest));z.writestr('timeline.json',json.dumps(timeline));z.writestr(transcript,json.dumps({'schema':'media.transcript/v1','media_id':f'sha256:{hashes[0]}','source_id':'whisper','segments':[{'start':0,'end':.5,'text':'A test'}]}))
+   z.writestr('manifest.json',json.dumps(m));z.writestr('timeline.json',json.dumps(t));z.writestr(transcript,json.dumps({'schema':'media.transcript/v1','media_id':f'sha256:{hashes[0]}','source_id':'whisper','segments':[{'start':0,'end':.5,'text':'A test'}]}))
    for i,(h,b) in enumerate(zip(hashes,blobs)):z.writestr(f'media/{h}',(bytes([b[0]^1])+b[1:]) if bad and i==0 else b)
- archive(root/'valid.astrid');archive(root/'bad.astrid',True)
+ archive(root/'valid.astrid');archive(root/'bad.astrid',True);archive(root/'transition.astrid',element=True);archive(root/'bad-pin.astrid',element=True,pinbad=True);archive(root/'shot.astrid',shot=True);archive(root/'animation.astrid',animation=True)
  env={**os.environ,'ASTRID_DEMO_BROWSER':os.environ.get('ASTRID_DEMO_BROWSER','chrome')}
  def call(name,mode,*args):
   return subprocess.run([str(HERE/'local.sh'),str(APP),str(root/name),mode,*map(str,args)],env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
@@ -29,6 +37,14 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  info=json.loads(result.stdout);assert len(info['clips'])==2 and {a['sha256'] for a in info['assets']}==set(hashes)
  result=call('bad','smoke','--timeline',root/'bad.astrid');assert result.returncode and 'SHA-256 digest does not match' in result.stdout,result.stdout
  assert not (root/'bad/smoke/smoke-receipt.json').exists()
+ result=call('transition','inspect','--timeline',root/'transition.astrid');assert result.returncode==0,result.stdout
+ result=call('bad-pin','inspect','--timeline',root/'bad-pin.astrid');assert result.returncode and 'Unavailable pinned revision' in result.stdout,result.stdout
+ result=call('animation','inspect','--timeline',root/'animation.astrid');assert result.returncode==0,result.stdout
+ result=call('shot','inspect','--timeline',root/'shot.astrid');assert result.returncode and 'shots and placements' in result.stdout,result.stdout
  result=call('image','smoke','--timeline',root/'valid.astrid','--start','1','--seconds','1');assert result.returncode==0,result.stdout
- receipt=json.loads((root/'image/smoke/smoke-receipt.json').read_text());assert receipt['captureMode']=='stepped' if 'captureMode' in receipt else receipt['frameAudit']
- print('Browser workspace loader: multi-asset/transcript inspect, digest rejection, decoded WebP smoke passed')
+ receipt=json.loads((root/'image/smoke/smoke-receipt.json').read_text());assert any(item['sourceFrame']>=24 and any(url.endswith('.webp') for url in item['media']['images']) for item in receipt['frameAudit'])
+ result=call('boundary','full','--timeline',root/'valid.astrid','--start','.8','--seconds','.4');assert result.returncode==0,result.stdout
+ full=json.loads((root/'boundary/full/receipt.json').read_text());records=full['records'];assert records[0]['sourceFrame']<24<=records[-1]['sourceFrame']
+ first=Image.open(root/'boundary/full/frames/00000.png').convert('RGB').getpixel((400,250));last=Image.open(root/'boundary/full/frames'/f'{len(records)-1:05}.png').convert('RGB').getpixel((400,250))
+ assert first[2]>first[0]+50 and last[0]>last[2]+50,(first,last)
+ print('Browser workspace loader: multi-asset/transcript, digest rejection, decoded WebP and video-to-WebP playback passed')

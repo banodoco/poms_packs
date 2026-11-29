@@ -32,6 +32,7 @@ def definition(directory):
 def cache_identity(app,fixtures,demo):
     """Include authored fixture files, resolved workspace bytes and both commits."""
     app,fixtures=Path(app).resolve(),Path(fixtures).resolve()
+    if subprocess.check_output(['git','status','--porcelain','--untracked-files=no'],cwd=app,text=True).strip():raise ValueError('App checkout has uncommitted changes; cache requires an exact App commit')
     if not demo or any(c not in 'abcdefghijklmnopqrstuvwxyz0123456789-' for c in demo):raise ValueError('Invalid demo id')
     directory=fixtures/demo
     if not directory.is_dir() or not (directory/'definition.ts').is_file():raise ValueError(f'Missing demo fixture {demo}')
@@ -64,10 +65,13 @@ def cache_identity(app,fixtures,demo):
             base=directory;path=(base/file).resolve()
         if not path.is_relative_to(base.resolve()) or not path.is_file():raise ValueError(f'Unresolved asset file for {name}: {file}')
         assets[name]=digest_file(path)
+    code={str(path.relative_to(PACK)):digest_file(path) for path in sorted((PACK/'astrid_video/shared').rglob('*')) if path.is_file() and '__pycache__' not in path.parts and path.suffix not in ('.pyc','.pyo')}
+    for path in (PACK/'tests/packs/astrid_video/preview/encode.py',PACK/'tests/packs/astrid_video/preview/app_demo.py'):
+        code[str(path.relative_to(PACK))]=digest_file(path)
     identity={'version':1,'demo':demo,'appCommit':commit(app),'packCommit':commit(PACK),
               'specSha256':hashlib.sha256(json.dumps(spec,sort_keys=True,separators=(',',':')).encode()).hexdigest(),
               'workspaceSha256':hashlib.sha256(json.dumps(workspace,sort_keys=True,separators=(',',':')).encode()).hexdigest(),
-              'fixtureFiles':files,'assetFiles':assets}
+              'fixtureFiles':files,'assetFiles':assets,'packSources':code}
     key=hashlib.sha256(json.dumps(identity,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     return key,identity,spec
 
