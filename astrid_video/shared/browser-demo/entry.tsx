@@ -267,12 +267,14 @@ const appDemo = {
     const player = document.querySelector(anchorSelector('player.media'));
     if (!editor || !player) throw Error('Missing native shell/player');
     const anchors: Record<string, ReturnType<typeof box>> = {};
-    for (const key of ['player.media', ...(focus === 'none' ? [] : [focus])]) {
+    const required=new Set(['player.media',...(focus==='none'?[]:[focus])]);
+    const keys=modern?[...new Set([...selectors.keys(),...required])]:[...required];
+    for (const key of keys) {
       const element = Array.from(document.querySelectorAll(anchorSelector(key))).find(candidate => {
         const bounds = box(candidate);
-        return bounds.width > 0 && bounds.height > 0;
+        return bounds.width > 0 && bounds.height > 0 && visibleElement(candidate as HTMLElement);
       });
-      if (!element) throw Error(`Missing visible native anchor: ${key}`);
+      if (!element) {if(required.has(key))throw Error(`Missing visible native anchor: ${key}`);continue;}
       anchors[key] = box(element);
     }
     const result=readiness(frame),ready=result.ready;

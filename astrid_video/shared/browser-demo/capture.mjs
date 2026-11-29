@@ -410,7 +410,8 @@ const host={
   await call('focus',focus);await settle();
   await waitPresented(plan);
   await assertNoUnsupported();
-  await page.screenshot({path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.jpg'),type:'jpeg',quality:92});
+  const png=project.kind==='modern';
+  await page.screenshot(png?{path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.png'),type:'png'}:{path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.jpg'),type:'jpeg',quality:92});
   if(plan.local===Math.floor(plan.beat.frames/2)){await assertNoUnsupported();await page.screenshot({path:join(out,plan.beat.id+'.png')});}
  }
 };
