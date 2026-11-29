@@ -87,3 +87,7 @@ test('prompt and streaming reveal only complete Unicode code points',()=>{
 test('waiting remains pending and is explicitly described',()=>{
  const c=compileConversation({seed:1,fps:10,frames:30,messages:[],actions:[{id:'w',start:0,end:1,name:'Build',status:'waiting'}]});const pair=conversationFrame(c,15)[0].pairs[0];assert.equal(pair.result,null);assert.equal(pair.call.tool_status,'in_progress');assert.match(pair.call.content,/waiting/i);
 });
+test('waiting detail remains visible in the pending action',()=>{
+ const c=compileConversation({seed:1,fps:10,frames:30,messages:[],actions:[{id:'w',start:0,end:1,name:'Build',status:'waiting',result:'Need approval from the editor'}]});
+ const before=conversationFrame(c,5)[0].pairs[0],after=conversationFrame(c,15)[0].pairs[0];assert.equal(before.call.content,'Build');assert.equal(after.result,null);assert.equal(after.call.tool_status,'in_progress');assert.match(after.call.content,/Need approval from the editor/);
+});
