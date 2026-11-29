@@ -269,3 +269,11 @@ test('authored speed on a hold is rejected only where App would drop it',()=>{
  input.timeline.revisions=[{at:4,duration:1,clips:[{id:'a',duration:1}]}];
  assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/revision 1 clip a.*hold with speed/);
 });
+
+test('source-only tracks are excluded from App playback extent',()=>{
+ const input=structuredClone(modern);delete input.timeline;input.playback=[];
+ input.workspace.seed.config.tracks.push({id:'source',label:'Source',role:'source'});
+ input.workspace.seed.config.clips.push({id:'ref',track:'source',at:0,clipType:'media',asset:'old',hold:20});
+ const compiled=compileModernBrowserDemo(input,poseRegistry);
+ assert.equal(compiled.playback.sourceFrames,48);
+});

@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
 import {ConversationPresentation, type ConversationItem} from '@/shared/components/conversation/index.ts';
-import {getClipDurationInFrames, secondsToFrames} from '@/tools/video-editor/lib/config-utils.ts';
+import {getClipDurationInFrames, getClipTimelineDuration, secondsToFrames} from '@/tools/video-editor/lib/config-utils.ts';
+import {canonicalizeTimelinePair} from '@/tools/video-editor/lib/timeline-domain.ts';
 import {setPreviewPlaybackPreferences} from '@/tools/video-editor/components/PreviewPanel/previewPlaybackPreferences.ts';
 import {mountAstridDemo, type DemoFocus, type DemoController} from '@/app/demo/index.tsx';
 import {ASTRID_EDITOR_EXTENSIONS} from '@astrid/packs/rendering/editor/catalog';
@@ -29,6 +30,7 @@ if (!sourceFps) throw Error('Missing timeline frame rate');
 const sourceFile = legacySource ? workspace.seed.registry?.assets[legacySource.id]?.file : undefined;
 if (legacySource && !sourceFile) throw Error(`Missing source file for asset ${legacySource.id}`);
 const source = sourceFile ? new URL(sourceFile, document.baseURI).href : '';
+const startupConfig=modern?canonicalizeTimelinePair(workspace.seed.config,workspace.seed.registry??{assets:{}}).config:workspace.seed.config;
 let conversation: readonly ConversationItem[] = [];
 let draft='';
 let chatSnapshot={conversation,draft};
@@ -50,6 +52,7 @@ const host = mountAstridDemo(root, {
   workspace,
   extensions: [...nativeExtensions, ...(effects?.extensions ?? [])],
   dark: options.get('theme') !== 'light',
+  captureObservation: stepped && modern,
   chat: options.get('chat') === 'off' ? false : 'chat' in demo && demo.chat ? <ScriptedConversation /> : undefined,
   chatToggle: interactive,
   themeToggle: interactive,
@@ -105,11 +108,29 @@ function identity(element: Element) {
   return key;
 }
 
+type ObservedClip={id:string;track:string;at:number;duration:number;asset?:string};
+let desiredClips:readonly ObservedClip[]=startupConfig.clips.map(clip=>({id:clip.id,track:clip.track,at:clip.at,duration:getClipTimelineDuration(clip),...(clip.asset?{asset:clip.asset}:{})}));
+let imageClips:{id:string;start:number;end:number;src:string}[]=stepped&&modern?startupConfig.clips.flatMap(clip=>{
+ const track=workspace.seed.config.tracks.find(item=>item.id===clip.track),asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
+ if(track?.role==='source'||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type?.startsWith('image'))return [];
+ if(!asset.file)throw Error(`Image clip ${clip.id} has no file`);
+ const start=Math.max(0,secondsToFrames(clip.at,sourceFps));return [{id:clip.id,start,end:start+getClipDurationInFrames(clip,sourceFps),src:new URL(asset.file,document.baseURI).href}];
+}):[];
+const visibleElement=(element:HTMLElement)=>{
+ for(let node:HTMLElement|null=element;node;node=node.parentElement){const style=getComputedStyle(node);if(node.hidden||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)return false;}
+ const rect=element.getBoundingClientRect();return rect.width>0&&rect.height>0;
+};
+const equalClips=(actual:readonly ObservedClip[],expected:readonly ObservedClip[])=>{
+ if(actual.length!==expected.length)return false;
+ const round=(n:number)=>Math.round(n*10000)/10000;
+ return expected.every(item=>actual.some(other=>other.id===item.id&&other.track===item.track&&round(other.at)===round(item.at)&&round(other.duration)===round(item.duration)&&other.asset===item.asset));
+};
+
 // Markers have no clip id, so require a one-for-one URL multiset for all
 // active video clip IDs. This also catches one missing marker among valid ones.
-let videoClips = stepped ? workspace.seed.config.clips.flatMap(clip => {
+let videoClips = stepped ? startupConfig.clips.flatMap(clip => {
   const track = workspace.seed.config.tracks.find(track => track.id === clip.track);
-  if (!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
+  if (track?.role==='source'||!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
   const asset = workspace.seed.registry?.assets[clip.asset];
   if (!asset?.type?.startsWith('video')) return [];
   if (!asset.file) throw Error(`Video clip ${clip.id} has no file`);
@@ -129,9 +150,10 @@ function checkPresented(expected: readonly {id:string;src:string}[], actual: rea
 function readiness(frame: number) {
   if (!stepped) {
     const marker = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame="true"]`)).find(item => item.dataset.previewPresentedFrame === String(frame) && item.dataset.previewMediaSrc && new URL(item.dataset.previewMediaSrc, document.baseURI).href === source);
-    return {ready:Boolean(marker), marker};
+    return {ready:Boolean(marker),marker,observed:null,media:undefined};
   }
   const expected = videoClips.filter(clip => clip.start <= frame && frame < clip.end);
+  const observed=modern?controller().observePreview?.():null;
   const markers = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame]`))
     .filter(marker => {
       const parent = marker.parentElement;
@@ -148,7 +170,15 @@ function readiness(frame: number) {
     });
   const actual = markers.map(marker => ({src:new URL(marker.dataset.previewMediaSrc ?? '', document.baseURI).href,frame:marker.dataset.previewPresentedFrame ?? null,decoded:marker.dataset.previewDecodedFrame === 'true'}));
   const failures = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-clip-id][data-media-state="error"]`)).map(node=>node.dataset.clipId ?? '');
-  return {ready:checkPresented(expected,actual,frame,failures), marker:markers.find(marker=>new URL(marker.dataset.previewMediaSrc ?? '',document.baseURI).href === source)};
+  const expectedImages=imageClips.filter(clip=>clip.start<=frame&&frame<clip.end);
+  const images=Array.from(document.querySelectorAll<HTMLImageElement>(`${preview} img[data-media-state]`)).filter(visibleElement);
+  const remaining=[...images];
+  const imagesReady=expectedImages.every(clip=>{const index=remaining.findIndex(image=>image.dataset.mediaState==='ready'&&image.complete&&image.naturalWidth>0&&new URL(image.currentSrc||image.src,document.baseURI).href===clip.src);if(index<0)return false;remaining.splice(index,1);return true;})&&remaining.length===0&&!failures.some(id=>expectedImages.some(clip=>clip.id===id));
+  const visibleFallback=modern&&Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-media-state="error"], ${preview} [data-media-state="pending"], ${preview} [data-astrid-preview-failed-poster="true"]`)).some(visibleElement);
+  const cover=document.querySelector<HTMLElement>(`${preview} [data-testid="preview-first-frame-cover"]`);
+  const coverReady=!cover||Number(getComputedStyle(cover).opacity)===0;
+  const observedReady=!modern||Boolean(observed&&observed.frame===frame&&observed.generation===observed.deliveredGeneration&&equalClips(observed.clips,desiredClips)&&imagesReady&&coverReady&&!visibleFallback);
+  return {ready:observedReady&&checkPresented(expected,actual,frame,failures),marker:markers.find(marker=>new URL(marker.dataset.previewMediaSrc ?? '',document.baseURI).href === source),observed,media:{videos:actual.map(item=>item.src),images:images.map(image=>new URL(image.currentSrc||image.src,document.baseURI).href)}};
 }
 function decoded(frame: number) { return readiness(frame).marker; }
 
@@ -191,16 +221,23 @@ const appDemo = {
   applyFrame(frame: {conversation:ConversationItem[];draft:string;patch:{id:string;patch:Parameters<DemoController['applyPatch']>[1]}|null;timeline:{clips:{id:string;at:number;duration:number;asset?:string}[]}|null}) {
     if(frame.patch)controller().applyPatch(frame.patch.id,frame.patch.patch);
     conversation=frame.conversation;draft=frame.draft;chatSnapshot={conversation,draft};for(const notify of subscribers)notify();
-    if(frame.timeline)videoClips=frame.timeline.clips.flatMap(clip=>{
-      const original=workspace.seed.config.clips.find(item=>item.id===clip.id);
-      const track=workspace.seed.config.tracks.find(item=>item.id===original?.track);
-      const asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
-      if(!original||original.enabled===false||original.active===false||original.disabled||original.hidden||original.deleted||original.opacity===0||track?.opacity===0||!asset?.type?.startsWith('video'))return [];
-      if(!asset.file)throw Error(`Video clip ${clip.id} has no file`);
-      const start=Math.max(0,secondsToFrames(clip.at,sourceFps));
-      return [{id:clip.id,start,end:start+Math.max(1,secondsToFrames(clip.duration,sourceFps)),src:new URL(asset.file,document.baseURI).href}];
-    });
+    if(frame.timeline){
+      desiredClips=frame.timeline.clips.map(clip=>{const original=workspace.seed.config.clips.find(item=>item.id===clip.id);if(!original)throw Error(`Unknown clip ${clip.id}`);return {...clip,track:original.track,...(clip.asset===undefined&&original.asset?{asset:original.asset}:{})};});
+      const media=desiredClips.flatMap(clip=>{
+        const original=workspace.seed.config.clips.find(item=>item.id===clip.id);
+        const track=workspace.seed.config.tracks.find(item=>item.id===original?.track);
+        const asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
+        if(track?.role==='source'||!original||original.enabled===false||original.active===false||original.disabled||original.hidden||original.deleted||original.opacity===0||track?.opacity===0||!asset?.type||!(/^(video|image)/.test(asset.type)))return [];
+        if(!asset.file)throw Error(`Clip ${clip.id} has no file`);
+        const start=Math.max(0,secondsToFrames(clip.at,sourceFps));
+        return [{id:clip.id,start,end:start+Math.max(1,secondsToFrames(clip.duration,sourceFps)),src:new URL(asset.file,document.baseURI).href,type:asset.type}];
+      });
+      videoClips=media.filter(clip=>clip.type.startsWith('video'));
+      imageClips=media.filter(clip=>clip.type.startsWith('image'));
+    }
   },
+  flushPreview: () => controller().flushPreview?.() ?? false,
+  previewObservation: () => controller().observePreview?.() ?? null,
   pause: () => controller().pause(),
   play() {
     if(modern){controller().play();return;}
@@ -231,8 +268,8 @@ const appDemo = {
       if (!element) throw Error(`Missing visible native anchor: ${key}`);
       anchors[key] = box(element);
     }
-    const ready = readiness(frame).ready;
-    return {workspace: identity(editor), player: identity(player), ready, sourceFrame: ready ? frame : -1, anchors};
+    const result=readiness(frame),ready=result.ready;
+    return {workspace: identity(editor), player: identity(player), ready, sourceFrame: modern ? result.observed?.frame ?? -1 : ready ? frame : -1, ...(modern?{media:result.media,delivery:result.observed?{generation:result.observed.generation,deliveredGeneration:result.observed.deliveredGeneration}:null}:{}), anchors};
   },
   dispose() {
     effects?.clear?.();

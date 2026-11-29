@@ -350,9 +350,10 @@ const advance=async frame=>{
 };
 const waitPresented=async plan=>{
  const deadline=Date.now()+5000;
- while(Date.now()<deadline){if(await call('frameReady',plan.sourceFrame))return;await settle();}
+ while(Date.now()<deadline){if(await call('frameReady',plan.sourceFrame))return;if(project.kind==='modern'&&plan.patch)await call('flushPreview');await settle();}
  const observed=await page.locator('[data-preview-decoded-frame]').evaluateAll(xs=>xs.map(x=>x.getAttribute('data-preview-presented-frame')));
- throw Error(`Playback frame mismatch at output ${plan.frame}: expected ${plan.sourceFrame}, presented ${observed.join(', ')}`);
+ const player=project.kind==='modern'?await call('previewObservation'):null;
+ throw Error(`Playback frame mismatch at output ${plan.frame}: expected ${plan.sourceFrame}, presented ${observed.join(', ')}${player?`, player ${player.frame}, delivery ${player.deliveredGeneration}/${player.generation}`:''}`);
 };
 const host={
  async apply(plan){
@@ -362,6 +363,7 @@ const host={
     await call('focus',null);await call('clear');await call('view',plan.view);lastBeat=plan.beat.id;
    }
    await call('applyFrame',plan);
+   if(plan.patch){await settle();await call('flushPreview');}
    for(const event of plan.playback.events){
     if(event.action==='seek')await call('seek',event.to);
     else await call(event.action);
@@ -439,7 +441,7 @@ try{
  await page.evaluate(()=>window.__astridSteppedClock.step(0));await settle();
 
  if(mode==='smoke'){
-  const observations=[];let identity=null;
+  const observations=[],frameAudit=[];let identity=null;
   for(let frame=0;frame<project.totalFrames;frame++){
    const plan=sampleBrowserDemo(project,frame),beat=plan.beat;
    await host.apply(plan);const observed=await host.observe(plan);
@@ -448,6 +450,7 @@ try{
     throw Error(`Playback observation mismatch at output ${frame}: expected ${plan.sourceFrame}, observed ${observed.sourceFrame}, presented ${markers.join(', ')}`);
    }
    browserSnapshot(project,plan,observed);
+   if(project.kind==='modern')frameAudit.push({frame,sourceFrame:observed.sourceFrame,media:observed.media,delivery:observed.delivery});
    const key=JSON.stringify([observed.workspace,observed.player]);if(identity===null)identity=key;else if(identity!==key)throw Error('Native player remounted');
    if(plan.local!==Math.floor(beat.frames/2))continue;
    await host.capture({plan,focus:null});
@@ -455,7 +458,7 @@ try{
    await writeFile(join(out,'smoke-progress.json'),JSON.stringify({demoId,identity,observations},null,2));
   }
   await assertNoUnsupported();await finishGuard();
-  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'smoke-receipt.pending.json':'smoke-receipt.json'),JSON.stringify({demoId,appCommit,packCommit,chatVisible,theme,identity,observations,captureLimits},null,2));
+  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'smoke-receipt.pending.json':'smoke-receipt.json'),JSON.stringify({demoId,appCommit,packCommit,chatVisible,theme,identity,observations,...(project.kind==='modern'?{frameAudit}:{}),captureLimits},null,2));
  }else{
   const receipt=await captureBrowserDemo(project,host,{onFrame:r=>{if(r.frame%24===0)console.log('Captured',r.frame,r.beat);}});
   await assertNoUnsupported();await finishGuard();

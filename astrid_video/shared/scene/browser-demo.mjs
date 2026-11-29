@@ -66,6 +66,8 @@ export function compileModernBrowserDemo(project,registry){
  const config=workspace.seed.config,sourceFps=config.output?.fps;
  check(integer(sourceFps,1)&&Array.isArray(config.clips)&&Array.isArray(config.tracks),'Invalid workspace timeline');
  const assets=workspace.seed.registry?.assets??{},ids=new Set(),trackIds=new Set(config.tracks.map(track=>track.id));
+ for(const track of config.tracks)check(track.role===undefined||track.role==='output'||track.role==='source',`Invalid role for track ${track.id}`);
+ const sourceTracks=new Set(config.tracks.filter(track=>track.role==='source').map(track=>track.id));
  check(trackIds.size===config.tracks.length,'Duplicate workspace track');
  const sourceDuration=clip=>{
   const speed=finite(clip.speed)&&clip.speed>0?clip.speed:1;
@@ -109,7 +111,7 @@ export function compileModernBrowserDemo(project,registry){
   const assemblySeconds=Math.min(3.2,available),travelSeconds=Math.min(.85,assemblySeconds);
   timeline=compileTimeline({timelineDuration:Math.max(.25,extent),tracks:config.tracks.map(t=>({id:t.id,label:t.label??t.id})),clips,assemblySeconds,travelSeconds,...project.timeline},'assemble',1280,720,fps,frames);
  }
- const durationFrames=items=>Math.max(1,...items.map(c=>Math.round(c.at*sourceFps)+Math.max(1,Math.round(c.duration*sourceFps))));
+ const durationFrames=items=>Math.max(1,...items.filter(c=>!sourceTracks.has(c.track)).map(c=>Math.round(c.at*sourceFps)+Math.max(1,Math.round(c.duration*sourceFps))));
  const sourceFrames=durationFrames(clips);
  const bounds=timeline?Array.from({length:frames},(_,frame)=>durationFrames(sampleBrowserTimeline(timeline,frame,sourceFps).clips)):undefined;
  const playback=compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds,events:project.playback??[]});
