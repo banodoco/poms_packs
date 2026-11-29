@@ -7,6 +7,12 @@ import {checkoutCommit,packRoot,loadDemo,createRegistry} from './plan.mjs';
 import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,PLAYER_CLOCK_ORIGIN} from '../scene/browser-demo.mjs';
 // Installed before document scripts. The sandbox owns its clock independently of the
 // parent, including when an opaque frame is created after capture has paused.
+export const WAITING_ACTION_LIMIT = 'A waiting action state is not supported by the first cue set; it needs an App presentation change.';
+export function captureLimitsFor(kind){
+ const limits=['Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
+ if(kind==='modern')limits.push(WAITING_ACTION_LIMIT);
+ return limits;
+}
 export const STEPPED_WALL_TIME = Date.UTC(2026,0,1,0,10,0);
 export function installSteppedClock({origin,wall}) {
  const topFrame = window === window.top;
@@ -140,6 +146,7 @@ const demoUrl=new URL(process.env.ASTRID_DEMO_URL);
 demoUrl.searchParams.delete('controls');
 const demoId=demoUrl.searchParams.get('demo');
 const definition=await loadDemo(definitionDir,demoId);
+if('poses' in definition)throw Error('Modern App demos require stepped capture');
 const project=compileBrowserDemo(definition,createRegistry(definition));
 const interactionNames=new Set(project.beats.flatMap(beat=>beat.interaction?[beat.interaction]:[]));
 let createInteractions;
@@ -270,7 +277,7 @@ if(interactionNames.size){
 }
 const chatVisible=demoUrl.searchParams.get('chat')!=='off';
 const theme=demoUrl.searchParams.get('theme')==='light'?'light':'dark';
-const captureLimits=['Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
+const captureLimits=captureLimitsFor(project.kind);
 const origin=demoUrl.origin;
 await mkdir(join(out,'frames'),{recursive:true});
 const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER || 'chrome',headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
@@ -343,12 +350,32 @@ const advance=async frame=>{
 };
 const waitPresented=async plan=>{
  const deadline=Date.now()+5000;
- while(Date.now()<deadline){if(await call('frameReady',plan.sourceFrame))return;await settle();}
+ while(Date.now()<deadline){if(await call('frameReady',plan.sourceFrame))return;if(project.kind==='modern'&&plan.patch)await call('flushPreview');await settle();}
  const observed=await page.locator('[data-preview-decoded-frame]').evaluateAll(xs=>xs.map(x=>x.getAttribute('data-preview-presented-frame')));
- throw Error(`Playback frame mismatch at output ${plan.frame}: expected ${plan.sourceFrame}, presented ${observed.join(', ')}`);
+ const player=project.kind==='modern'?await call('previewObservation'):null;
+ throw Error(`Playback frame mismatch at output ${plan.frame}: expected ${plan.sourceFrame}, presented ${observed.join(', ')}${player?`, player ${player.frame}, delivery ${player.deliveredGeneration}/${player.generation}`:''}`);
 };
 const host={
  async apply(plan){
+  if(project.kind==='modern'){
+   await advance(plan.frame);
+   if(lastBeat!==plan.beat.id&&plan.pose.pose){
+    await call('focus',null);await call('clear');await call('view',plan.view);lastBeat=plan.beat.id;
+   }
+   await call('applyFrame',plan);
+   if(plan.patch){await settle();await call('flushPreview');}
+   for(const event of plan.playback.events){
+    if(event.action==='seek')await call('seek',event.to);
+    else await call(event.action);
+   }
+   // Let the App commit a patch/transport event on this same virtual step.
+   await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
+   await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
+   if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
+   if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
+   if(plan.pose.pose)for(const lane of plan.view.lanes){try{await page.waitForFunction(key=>window.__astridImportableDemo.laneReady(key),lane,{timeout:5000});}catch(error){throw Error(`Unavailable lane ${lane} (${definition.lanes?.[lane]?.kindId}) at output ${plan.frame}`,{cause:error});}}
+   await waitPresented(plan);lastFrame=plan.sourceFrame;return;
+  }
   if(epoch)Object.assign(plan,sampleBrowserDemo(project,plan.frame,epoch));
   const interaction=plan.beat.interaction?interactions[plan.beat.interaction]:undefined;
   if(lastBeat!==plan.beat.id){
@@ -415,7 +442,7 @@ try{
  await page.evaluate(()=>window.__astridSteppedClock.step(0));await settle();
 
  if(mode==='smoke'){
-  const observations=[];let identity=null;
+  const observations=[],frameAudit=[];let identity=null;
   for(let frame=0;frame<project.totalFrames;frame++){
    const plan=sampleBrowserDemo(project,frame),beat=plan.beat;
    await host.apply(plan);const observed=await host.observe(plan);
@@ -424,14 +451,17 @@ try{
     throw Error(`Playback observation mismatch at output ${frame}: expected ${plan.sourceFrame}, observed ${observed.sourceFrame}, presented ${markers.join(', ')}`);
    }
    browserSnapshot(project,plan,observed);
+   if(project.kind==='modern')frameAudit.push({frame,sourceFrame:observed.sourceFrame,media:observed.media,delivery:observed.delivery});
    const key=JSON.stringify([observed.workspace,observed.player]);if(identity===null)identity=key;else if(identity!==key)throw Error('Native player remounted');
    if(plan.local!==Math.floor(beat.frames/2))continue;
-   await host.capture({plan,focus:null});
+   const focusBox=project.kind==='modern'&&plan.view.focus!=='none'?observed.anchors[plan.view.focus]:null;
+   if(project.kind==='modern'&&plan.view.focus!=='none'&&!focusBox)throw Error(`Missing focus anchor ${plan.view.focus}`);
+   await host.capture({plan,focus:focusBox?{box:focusBox,opacity:1}:null});
    observations.push({beat:beat.id,frame:plan.frame,sourceFrame:plan.sourceFrame,anchors:observed.anchors});
    await writeFile(join(out,'smoke-progress.json'),JSON.stringify({demoId,identity,observations},null,2));
   }
   await assertNoUnsupported();await finishGuard();
-  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'smoke-receipt.pending.json':'smoke-receipt.json'),JSON.stringify({demoId,appCommit,packCommit,chatVisible,theme,identity,observations,captureLimits},null,2));
+  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'smoke-receipt.pending.json':'smoke-receipt.json'),JSON.stringify({demoId,appCommit,packCommit,chatVisible,theme,identity,observations,...(project.kind==='modern'?{frameAudit}:{}),captureLimits},null,2));
  }else{
   const receipt=await captureBrowserDemo(project,host,{onFrame:r=>{if(r.frame%24===0)console.log('Captured',r.frame,r.beat);}});
   await assertNoUnsupported();await finishGuard();

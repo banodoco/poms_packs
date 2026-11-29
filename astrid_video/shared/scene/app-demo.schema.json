@@ -530,7 +530,7 @@
           "enum": [
             "done",
             "failed",
-            "waiting"
+            "running"
           ]
         },
         "result": {

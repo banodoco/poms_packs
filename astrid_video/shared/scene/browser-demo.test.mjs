@@ -1,7 +1,8 @@
+import {captureLimitsFor,WAITING_ACTION_LIMIT} from '../browser-demo/capture.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {compileTimeline,timelineFrame} from '../timeline/model.ts';
-import {compileBrowserDemo,compileLegacyBrowserDemo,compileBrowserPlayback,sampleBrowserPlayback,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
+import {compileBrowserDemo,compileModernBrowserDemo,sampleModernBrowserDemo,compileLegacyBrowserDemo,compileBrowserPlayback,sampleBrowserPlayback,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserSnapshot,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
 const box={x:10,y:20,width:40,height:30},other={x:50,y:20,width:40,height:30};
 const registry={panels:['inspector'],previews:['standard'],layouts:['normal'],lanes:[],anchors:['panel'],actions:{'panel.value':{default:0,min:0,max:1}}};
 const project={fps:24,canvas:{width:100,height:100},workspace:{id:'fixture'},source:{id:'clip',binding:'fixture.mp4',fps:30,first:10,last:100,rate:.5},views:{wide:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'none'},panel:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'panel'}},beats:[{id:'intro',view:'wide',frames:3,move:0},{id:'panel',view:'panel',frames:5,move:2,actions:[{target:'panel.value',from:0,to:1,start:1,end:3}]},{id:'outro',view:'wide',frames:3,move:2}]};
@@ -166,4 +167,167 @@ test('alternating trims and moves carry the previous canonical duration',()=>{
  assert.equal(sample(144).duration,1.5);
  assert.equal(sample(156).duration,1.5);
  assert.equal(sample(156).at,4);
+});
+const modern={id:'modern',title:'Modern',fps:24,canvas:{width:1280,height:720},duration:8,workspace:{id:'w',projectName:'W',timelineId:'t',timelineName:'T',seed:{config:{output:{fps:24,resolution:'1280x720',file:'x.mp4'},tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,clipType:'media',asset:'old',hold:2}]},registry:{assets:{old:{type:'video/mp4',file:'old.mp4'},next:{type:'video/mp4',file:'next.mp4'}}}}},panels:{inspector:'host:properties'},poses:[{at:0,layout:'dock',panel:'inspector',lanes:[]}],chat:{seed:4,messages:[],actions:[{id:'a1',start:1,end:2,name:'work',status:'running'}]},timeline:{revisions:[{at:4,duration:1,clips:[{id:'a',at:1,asset:'next'}]}]},playback:[{at:0,action:'play'}]};
+test('modern compilation validates and deterministically samples authored cues',()=>{
+ const result=compileModernBrowserDemo(modern,poseRegistry);
+ assert.equal(result.totalFrames,192);
+ assert.deepEqual(sampleModernBrowserDemo(result,120),sampleModernBrowserDemo(result,120));
+ assert.equal(sampleModernBrowserDemo(result,120).timeline.clips[0].asset,'next');
+ assert.equal(sampleModernBrowserDemo(result,120).conversation[0].pairs[0].result,null);
+});
+test('modern compiler names unsupported label cues and rejects unknown structure and references',()=>{
+ const label=structuredClone(modern);label.timeline.revisions[0].clips[0].label='renamed';
+ assert.throws(()=>compileModernBrowserDemo(label,poseRegistry),/revision 1 clip a.*label/i);
+ for(const change of [p=>p.unknown=true,p=>p.chat.actions[0].status='waiting',p=>p.poses[0].unknown=1,p=>p.timeline.revisions[0].clips[0].mystery=1,p=>p.timeline.revisions[0].clips[0].asset='missing',p=>p.chat.actions[0].end=.5,p=>p.playback[0].at=9]){
+  const invalid=structuredClone(modern);change(invalid);assert.throws(()=>compileModernBrowserDemo(invalid,poseRegistry));
+ }
+});
+
+test('cumulative revision extent and seek use the changed workspace duration',()=>{
+ const input=structuredClone(modern);input.duration=12;input.timeline.revisions=[{at:4,duration:1,clips:[{id:'a',at:5}]},{at:6,duration:1,clips:[{id:'a',duration:4}]}];input.playback=[{at:8,action:'seek',to:8},{at:8,action:'play'}];
+ const compiled=compileModernBrowserDemo(input,poseRegistry);
+ assert.equal(compiled.timeline.duration,9);
+ assert.equal(sampleModernBrowserDemo(compiled,192).playback.sourceFrame,192);
+ assert.equal(sampleModernBrowserDemo(compiled,200).playback.playing,true);
+});
+test('variable duration playback corrects a shortened playhead and preserves play',()=>{
+ const clock=compileBrowserPlayback({fps:10,frames:20,sourceFps:10,sourceFrames:20,bounds:Array.from({length:20},(_,i)=>i<10?20:6),events:[{at:0,action:'play'}]});
+ assert.equal(sampleBrowserPlayback(clock,9).sourceFrame,9);
+ assert.deepEqual([sampleBrowserPlayback(clock,10).sourceFrame,sampleBrowserPlayback(clock,10).playing],[5,false]);
+ assert.deepEqual([sampleBrowserPlayback(clock,11).sourceFrame,sampleBrowserPlayback(clock,11).playing],[5,false]);
+});
+
+test('build-up re-add uses App canonical start and end from the arrival onward',()=>{
+ const model=compileTimeline({timelineDuration:8,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:.02,duration:1.01,label:'A',kind:'label'}],assemblySeconds:1,travelSeconds:.5,buildUp:{}},'assemble',1280,720,24,120);
+ assert.deepEqual(sampleBrowserTimeline(model,0,24).clips,[]);
+ const clip=sampleBrowserTimeline(model,12,24).clips[0];
+ assert.equal(clip.at,0);assert.equal(clip.duration,1.0417);
+});
+test('modern grammar rejects prototype keys and result on running actions',()=>{
+ const extra=structuredClone(modern);extra.constructor='bad';assert.throws(()=>compileModernBrowserDemo(extra,poseRegistry),/constructor/);
+ const pending=structuredClone(modern);pending.chat.actions[0].result='Needs review';assert.throws(()=>compileModernBrowserDemo(pending,poseRegistry),/action a1.*result/);
+});
+
+test('modern prompts type in the composer then appear once as a sent message',()=>{
+ const input=structuredClone(modern);input.chat.messages=[{id:'prompt',role:'user',at:0,duration:1,text:'Build it.'}];
+ const compiled=compileModernBrowserDemo(input,poseRegistry),typing=sampleModernBrowserDemo(compiled,12),sent=sampleModernBrowserDemo(compiled,24);
+ assert.ok(typing.draft.length>0&&typing.draft.length<'Build it.'.length);assert.equal(typing.conversation.some(item=>item.key==='prompt'),false);
+ assert.equal(sent.draft,'');assert.equal(sent.conversation.filter(item=>item.key==='prompt').length,1);
+ const overlap=structuredClone(input);overlap.chat.messages.push({id:'other',role:'user',at:.5,duration:1,text:'Again'});assert.throws(()=>compileModernBrowserDemo(overlap,poseRegistry),/overlapping composer/);
+});
+test('modern workspace accepts the App registry-duration trim fallback',()=>{
+ const input=structuredClone(modern);delete input.workspace.seed.config.clips[0].hold;input.workspace.seed.registry.assets.old.duration=2;
+ const compiled=compileModernBrowserDemo(input,poseRegistry);assert.equal(compiled.timeline.clips[0].duration,2);
+});
+
+test('overlapping spotlights on different targets fail by cue; matching targets coexist',()=>{
+ const input=structuredClone(poseScript);input.accents.push({at:2.5,duration:1,target:'panel',effect:'spotlight'});
+ assert.throws(()=>compileBrowserPoses(input,poseRegistry),/cues 1 \(lane.words\) and 2 \(panel\).*overlap/);
+ input.accents[1].target='lane.words';assert.equal(sampleBrowserPoses(compileBrowserPoses(input,poseRegistry),26).accents.length,2);
+});
+
+test('build-up re-add preserves original timing for App canonicalization',()=>{
+ for(const source of [{at:.02,hold:1.01},{at:.02,from:.02,to:1.03,speed:1.5}]){
+  const input=structuredClone(modern);input.timeline={buildUp:{}};input.workspace.seed.config.clips[0]={id:'a',track:'v',clipType:'media',asset:'old',...source};
+  const model=compileModernBrowserDemo(input,poseRegistry);
+  const frame=Math.ceil(model.timeline.clips[0].arrival*input.fps);
+  const patch=sampleModernBrowserDemo(model,frame).patch.patch;
+  const add=patch.operations.find(op=>op.op==='clip.add'),update=patch.operations.find(op=>op.op==='clip.update');
+  assert.equal(add.payload.at,source.at);
+  if(source.hold!==undefined)assert.equal(update.payload.hold,source.hold);
+  else{assert.equal(update.payload.from,source.from);assert.equal(update.payload.to,source.to);assert.equal(update.payload.speed,source.speed);}
+ }
+});
+test('build-up rejects dropped recreated fields without restricting initial clips',()=>{
+ const input=structuredClone(modern);input.timeline={buildUp:{}};const clip=input.workspace.seed.config.clips[0];clip.from=.1;clip.to=1.4;
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*hold with trim/);
+ delete clip.from;delete clip.to;clip.keyframes=[{time:0,value:1}];
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*keyframes/);
+ input.timeline.buildUp.initial=['a'];assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
+});
+
+test('modern snapshots report the measured player as a container, not assumed media',()=>{
+ const compiled=compileModernBrowserDemo(modern,poseRegistry),plan=sampleModernBrowserDemo(compiled,120);
+ const observed={sourceFrame:plan.sourceFrame,ready:true,workspace:'w',player:'p',anchors:{'player.media':box}};
+ const player=browserSnapshot(compiled,plan,observed).objects[0];
+ assert.equal(player.kind,'container');assert.equal(player.representation,'browser-dom');
+ for(const field of ['asset','binding','sourceFrame'])assert.equal(Object.hasOwn(player,field),false);
+ const legacy=compiledLegacyPlayer();assert.equal(legacy.kind,'video');assert.equal(legacy.asset,'clip');
+});
+function compiledLegacyPlayer(){const p=compiled(),plan=sampleBrowserDemo(p,0);return browserSnapshot(p,plan,{sourceFrame:plan.sourceFrame,ready:true,workspace:'w',player:'p',anchors:{'player.media':box}}).objects[0];}
+test('modern capture receipts include the waiting-action limitation',()=>{
+ assert.ok(captureLimitsFor('modern').includes(WAITING_ACTION_LIMIT));
+ assert.match(WAITING_ACTION_LIMIT,/waiting action state.*App presentation change/i);
+ assert.equal(captureLimitsFor(undefined).includes(WAITING_ACTION_LIMIT),false);
+});
+
+test('authored speed on a hold is rejected only where App would drop it',()=>{
+ const input=structuredClone(modern);input.timeline={buildUp:{}};input.workspace.seed.config.clips[0].speed=1;
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*hold with speed/);
+ input.timeline.buildUp.initial=['a'];assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
+ input.timeline.revisions=[{at:4,duration:1,clips:[{id:'a',duration:1}]}];
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/revision 1 clip a.*hold with speed/);
+});
+
+test('source-only tracks are excluded from App playback extent',()=>{
+ const input=structuredClone(modern);delete input.timeline;input.playback=[];
+ input.workspace.seed.config.tracks.push({id:'source',label:'Source',role:'source'});
+ input.workspace.seed.config.clips.push({id:'ref',track:'source',at:0,clipType:'media',asset:'old',hold:20});
+ const compiled=compileModernBrowserDemo(input,poseRegistry);
+ assert.equal(compiled.playback.sourceFrames,48);
+});
+
+test('modern compiled project preserves publication basenames',()=>{
+ const defaultProject=compileModernBrowserDemo(modern,poseRegistry);
+ assert.equal(defaultProject.id,'modern');assert.equal(Object.hasOwn(defaultProject,'outputFile'),false);
+ const named=compileModernBrowserDemo({...modern,outputFile:'custom-film.mp4'},poseRegistry);
+ assert.equal(named.id,'modern');assert.equal(named.outputFile,'custom-film.mp4');
+ assert.throws(()=>compileModernBrowserDemo({...modern,outputFile:'../bad.mp4'},poseRegistry),/Invalid App demo/);
+});
+
+test('modern capture applies spotlight only during its authored interval',async()=>{
+ const input=structuredClone(modern);input.duration=5;input.fps=10;delete input.timeline;delete input.chat;delete input.playback;
+ input.poses=[{at:0,name:'start',layout:'dock',panel:'inspector',lanes:[]},{at:2,name:'next',layout:'compact',panel:'inspector',lanes:[],transition:{duration:1}}];
+ input.accents=[{at:1.2,duration:.2,target:'panel',effect:'spotlight'}];
+ const p=compileModernBrowserDemo(input,poseRegistry),h=host();await captureBrowserDemo(p,h);
+ assert.equal(h.captured[11].focus,null);assert.deepEqual(h.captured[12].focus,{box:other,opacity:1});
+ assert.deepEqual(h.captured[13].focus,{box:other,opacity:1});
+ for(let frame=14;frame<20;frame++)assert.equal(h.captured[frame].focus,null,`frame ${frame}`);
+});
+
+test('legacy director refuses every modern-only cue rather than dropping it',()=>{
+ for(const [key,value] of [['duration',1],['poses',[]],['accents',[{at:0,target:'missing',effect:'spotlight',duration:1}]],['chat',{}],['timeline',{}],['playback',[{at:0,action:'seek',to:999}]]]){
+  const mixed={...project,[key]:value};
+  assert.throws(()=>compileLegacyBrowserDemo(mixed,registry),/Legacy demo cannot contain modern cue/);
+  assert.throws(()=>compileBrowserDemo(mixed,registry));
+ }
+});
+
+test('legacy launcher rejects mixed modern cues before capture',async()=>{
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+ const {loadDemo}=await import('../browser-demo/plan.mjs');const directory=await mkdtemp(join(tmpdir(),'astrid-mixed-demo-'));
+ try{
+  const input={...project,id:'mixed',workspace:{id:'w',seed:{config:{output:{fps:30}},registry:{assets:{clip:{file:'fixture.mp4'}}}}},playback:[{at:0,action:'seek',to:999}]};
+  await writeFile(join(directory,'definition.ts'),`export default ${JSON.stringify(input)};`);
+  await assert.rejects(loadDemo(directory,'mixed'),/Legacy demo cannot contain modern cue playback/);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
+
+test('modern compilation rejects missing files for initial and replacement media',()=>{
+ for(const [asset,pattern] of [['old',/Workspace clip a.*old.*file/],['next',/revision 1 clip a.*next.*file/]]){
+  for(const type of ['video/mp4','image/png']){
+   const input=structuredClone(modern);delete input.workspace.seed.registry.assets[asset].file;input.workspace.seed.registry.assets[asset].type=type;
+   assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),pattern);
+  }
+ }
+});
+
+test('source-only media does not require file locators in visual preflight',()=>{
+ const input=structuredClone(modern);input.workspace.seed.config.tracks.push({id:'references',label:'References',role:'source'});
+ input.workspace.seed.registry.assets.reference={type:'video/mp4',duration:2,media_id:'managed-source'};
+ input.workspace.seed.registry.assets.reference2={type:'image/png',duration:2,media_id:'managed-replacement'};
+ input.workspace.seed.config.clips.push({id:'ref',track:'references',at:0,clipType:'media',hold:2,asset:'reference'});
+ input.timeline.revisions=[{at:4,duration:1,clips:[{id:'ref',asset:'reference2'}]}];
+ assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
 });
