@@ -425,7 +425,7 @@ const host={
    const events=await call('patchAudit');for(const event of events.slice(patchAudit.length))patchAudit.push({...event,frame:plan.frame});
    if(chatVisible&&definition.chat){
     const items=plan.conversation.filter(item=>item.kind==='tool_group');
-    const labels=await chat.locator('[data-conversation-presentation="shared-v1"] button[aria-label="[1 action]"]').allTextContents();
+    const labels=await chat.locator('[data-conversation-presentation="shared-v1"] button[aria-expanded][aria-controls][aria-describedby]').allTextContents();
     if(labels.length!==items.length)throw Error(`Conversation action count mismatch at output ${plan.frame}`);
     for(let index=0;index<items.length;index++){
      const item=items[index],text=labels[index],state=assertDisplayedAction(item,text,plan.frame);

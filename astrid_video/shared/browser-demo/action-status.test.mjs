@@ -9,5 +9,5 @@ test('compares each displayed state to its paired scripted action',()=>{
  assert.throws(()=>assertDisplayedAction(item('a','failed'),'[1 action]Actions finished',4),/action a status mismatch at output 4: expected failed, observed finished/);
  assert.throws(()=>assertDisplayedAction(item('b','done'),'[1 action]1 failed',4),/expected finished, observed failed/);
  const wrong=item('a','failed');wrong.pairs[0].result.tool_call_id='b';assert.throws(()=>assertDisplayedAction(wrong,'[1 action]1 failed',4),/identity mismatch/);
- assert.throws(()=>assertDisplayedAction(item('a','failed'),'unknown',4),/Unrecognized displayed/);
+ for(const bad of ['unknown','[1 action]1 failed Actions finished','[1 action]Actions finished 1 stopped','[2 actions]1 failed','[1 action]'])assert.throws(()=>assertDisplayedAction(item('a','failed'),bad,4),/Unrecognized displayed/);
 });
