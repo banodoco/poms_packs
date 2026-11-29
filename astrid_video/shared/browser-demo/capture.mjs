@@ -296,6 +296,7 @@ const page=await context.newPage();
 // Reject all child browsing contexts: an opaque srcdoc can execute and vanish
 // before any injected script or DOM inspection can report it. Subscribe before
 // navigation and retain the protocol event even after the frame is removed.
+let preloadFailure=null;
 const frameEvents=[],policyViolations=[],redirects=[];
 const protocol=await context.newCDPSession(page);
 await protocol.send('Page.enable');
@@ -383,8 +384,7 @@ const host={
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
-   if(plan.pose.pose){let preloadFailure=null;
-try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
+   if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
    if(plan.pose.pose)for(const lane of plan.view.lanes){try{await page.waitForFunction(key=>window.__astridImportableDemo.laneReady(key),lane,{timeout:5000});}catch(error){throw Error(`Unavailable lane ${lane} (${definition.lanes?.[lane]?.kindId}) at output ${plan.frame}`,{cause:error});}}
    await waitPresented(plan);lastFrame=plan.sourceFrame;return;
   }

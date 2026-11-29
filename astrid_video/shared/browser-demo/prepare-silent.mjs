@@ -22,7 +22,7 @@ const omittedClips=config.clips.filter(clip=>removed.has(clip.id)).map(clip=>({i
 const omittedTracks=(config.tracks??[]).filter(track=>audioTracks.has(track.id)).map(track=>track.id);
 const omittedCues=[];
 if(spec.timeline?.revisions){spec.timeline.revisions=spec.timeline.revisions.flatMap((revision,index)=>{const omitted=revision.clips.filter(change=>removed.has(change.id));if(omitted.length)omittedCues.push({revision:index+1,clipIds:omitted.map(c=>c.id)});const clips=revision.clips.filter(change=>!removed.has(change.id));return clips.length?[{...revision,clips}]:[];});}
-if(spec.timeline?.buildUp)for(const key of ['initial','order'])if(spec.timeline.buildUp[key])spec.timeline.buildUp[key]=spec.timeline.buildUp[key].filter(item=>!removed.has(item));
+if(spec.timeline?.buildUp)for(const key of ['initial','order'])if(spec.timeline.buildUp[key]){const clipIds=spec.timeline.buildUp[key].filter(item=>removed.has(item));if(clipIds.length)omittedCues.push({buildUp:key,clipIds});spec.timeline.buildUp[key]=spec.timeline.buildUp[key].filter(item=>!removed.has(item));}
 config.clips=config.clips.filter(clip=>!removed.has(clip.id));config.tracks=(config.tracks??[]).filter(track=>!audioTracks.has(track.id));
 const used=new Set(config.clips.filter(clip=>!sourceTracks.has(clip.track)&&clip.asset).map(clip=>clip.asset));
 for(const [index,revision] of (spec.timeline?.revisions??[]).entries())for(const change of revision.clips??[]){const clip=config.clips.find(item=>item.id===change.id);if(clip&&!sourceTracks.has(clip.track)&&change.asset){if(String(assets[change.asset]?.type??'').startsWith('audio'))throw Error(`Timeline revision ${index+1} clip ${change.id}: audio-only replacement cannot be shown in a silent capture`);used.add(change.asset);}}
