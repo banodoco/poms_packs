@@ -62,6 +62,7 @@ export default {
   playback: [
     {at: 10.2, action: 'seek', to: 6.5},
     {at: 12.6, action: 'seek', to: 6.5},
+    {at: 14, action: 'seek', to: 0},
     {at: 14.2, action: 'play'},
     {at: 19.6, action: 'pause'},
   ],
