@@ -45,7 +45,7 @@ let chatSnapshot={conversation,draft};
 const subscribers = new Set<() => void>();
 function ScriptedConversation() {
  const snapshot=useSyncExternalStore(callback=>{subscribers.add(callback);return()=>subscribers.delete(callback);},()=>chatSnapshot);
- return <ConversationPresentation items={snapshot.conversation} label="Astrid" avatarSrc="/astrid-mink-provisional.webp" footer={<textarea aria-label="Message" readOnly value={snapshot.draft} />} />;
+ return <ConversationPresentation items={snapshot.conversation} label="Astrid" avatarSrc="/astrid-mink-provisional.webp" footer={<textarea aria-label="Message" readOnly value={snapshot.draft} className="block min-h-10 w-full resize-none rounded-xl border border-border/70 bg-card px-3 py-2 text-sm leading-5 text-card-foreground" />} />;
 }
 
 
