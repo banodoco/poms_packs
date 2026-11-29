@@ -106,6 +106,26 @@ cleanup() {
   if [[ $status -ne 0 && $output_owned == 1 && $mode == full ]]; then
     # This request claimed an empty output directory. Remove only its own
     # pending or partially published success artifacts, retaining diagnostics.
+    # Keep pending hardlinks as inode witnesses until rollback is complete.
+    # A killed finalizer cannot execute its own Python exception handler.
+    if [[ -f $out/full/compiled-project.json ]]; then
+      python3 - "$out" <<'PYROLLBACK'
+import json, os, sys
+from pathlib import Path
+out=Path(sys.argv[1]);full=out/'full'
+try:
+    project=json.loads((full/'compiled-project.json').read_text())
+    if project.get('kind')=='modern':
+        names=('intermediate.mkv','storyboard.png','timing-summary.json','anchors.json','ffprobe.json')
+        pairs=[(full/('.astrid-pending-'+name),full/name) for name in names]
+        pairs.extend([(full/'.astrid-pending.mp4',full/project.get('outputFile',f"{project['id']}.mp4")),(out/'smoke'/'smoke-receipt.pending.json',out/'smoke'/'smoke-receipt.json'),(full/'receipt.pending.json',full/'receipt.json')])
+        for source,target in pairs:
+            try:
+                if os.path.samefile(source,target):target.unlink()
+            except FileNotFoundError:pass
+except (OSError,ValueError,KeyError):pass
+PYROLLBACK
+    fi
     rm -f -- "$out/smoke/smoke-receipt.pending.json" "$out/full/receipt.pending.json"
     rm -f -- "$out/full/.astrid-pending.mp4" "$out/full/.astrid-pending-intermediate.mkv" \
       "$out/full/.astrid-pending-storyboard.png" "$out/full/.astrid-pending-timing-summary.json" \
@@ -123,6 +143,12 @@ PYCLEAN
 ) || movie_name=
       if [[ -n $movie_name ]]; then rm -f -- "$out/full/$movie_name" "$out/smoke/smoke-receipt.json" "$out/full/receipt.json"; fi
     fi
+  fi
+  if [[ $status -eq 0 && $output_owned == 1 && $mode == full ]]; then
+    rm -f -- "$out/smoke/smoke-receipt.pending.json" "$out/full/receipt.pending.json" \
+      "$out/full/.astrid-pending.mp4" "$out/full/.astrid-pending-intermediate.mkv" \
+      "$out/full/.astrid-pending-storyboard.png" "$out/full/.astrid-pending-timing-summary.json" \
+      "$out/full/.astrid-pending-anchors.json" "$out/full/.astrid-pending-ffprobe.json"
   fi
   if [[ -n $vite_pid ]]; then
     kill "$vite_pid" 2>/dev/null || true
@@ -204,9 +230,9 @@ if p.get('kind')=='modern':
     published=[]
     try:
         for source,target in pairs:
+            stat=source.stat()
             os.link(source,target)  # Refuse a file another writer created after the output was claimed.
-            stat=target.stat();published.append((target,stat.st_dev,stat.st_ino))
-        for source,_ in pairs:source.unlink()
+            published.append((target,stat.st_dev,stat.st_ino))
     except BaseException:
         for target,device,inode in published:
             try:
