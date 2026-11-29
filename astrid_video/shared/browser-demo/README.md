@@ -28,3 +28,15 @@ The launcher verifies the embedded media hash and preserves the timeline's autho
 Set `ASTRID_DEMO_FIXTURES` to a directory containing `<id>/definition.ts` and select the fixture with `--demo ID`. A caller can set `ASTRID_DEMO_DEFAULT` to supply a default. The launcher stages [DemoDefinition](demo-types.ts) alongside the fixtures in the App checkout. A definition can include local media and provide its own `effects.tsx` and `capture.mjs` beside it.
 
 The [Marketing showcase](https://github.com/banodoco/astrid-marketing/tree/main/projects/astrid-extension-showcase/importable) uses this interface with its own fixtures and pinned checkouts. Use a fresh output directory per run to retain screenshots, browser diagnostics and per-frame receipts. Capture fails if the App attempts a Runtime or off-origin request.
+
+## Stepped playback capture
+
+Set `ASTRID_DEMO_STEPPED_CLOCK=1` to use the stepped real-playback path. Without it, the launcher preserves the existing seek-based capture and output behavior. For example:
+
+```sh
+ASTRID_DEMO_STEPPED_CLOCK=1 ASTRID_DEMO_BROWSER=chromium \
+  ASTRID_DEMO_FIXTURES=/path/to/demos \
+  astrid_video/shared/browser-demo/local.sh /path/to/astrid-app /path/to/output full --demo passing-shapes
+```
+
+The stepped path preloads video clips and stops when an expected presented frame is missing or mismatched; video-free intervals fail closed. A definition may set `deviceScaleFactor`; it defaults to 2 in this mode. The retained frames have that density and the encoded output uses the definition's canvas dimensions. The stepped path uses a fixed wall-time origin and rejects any child frame, including opaque sandbox srcdoc scenes such as Lantern Valley. Those scenes are not qualified for stepped capture. The recorder retains existing Content Security Policies and records violations and frame attachment events, then checks a final frame-tree snapshot. Child-frame rejection is empirical and is not a guaranteed fail-closed boundary; support for Lantern Valley's stepped sandbox clock remains an open owner decision. Stepped capture requires a fresh empty output directory. The receipt covers the captured frames and presented video checks for this path; it does not establish deterministic behavior for unsupported sandbox scenes or arbitrary external browser environments.

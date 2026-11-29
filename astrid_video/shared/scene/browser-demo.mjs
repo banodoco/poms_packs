@@ -6,7 +6,15 @@ const finite=Number.isFinite;
 const check=(ok,message)=>{if(!ok)throw Error(message);};
 const own=(object,key)=>Object.hasOwn(object,key);
 
-export function compileBrowserDemo(project,registry){
+/** A fixed monotonic origin keeps the player's subtraction and this oracle identical. */
+export const PLAYER_CLOCK_ORIGIN = 2 ** 32;
+/** Mirror the pinned Remotion Player's elapsed-time calculation. */
+export function elapsedSourceFrames(frame, outputFps, sourceFps, rate, origin=PLAYER_CLOCK_ORIGIN, anchorFrame=0) {
+ const elapsed = (origin + frame * 1000 / outputFps) - (origin + anchorFrame * 1000 / outputFps);
+ return Math.floor((elapsed * rate) / (1000 / sourceFps));
+}
+
+export function compileBrowserDemo(project,registry,{playerClock=false}={}){
  const {fps,canvas,workspace,views,beats,source}=project;
  check(integer(fps,1)&&integer(canvas.width,1)&&integer(canvas.height,1)&&workspace.id,'Invalid canvas/workspace');
  check(source.id&&source.binding&&integer(source.fps,1)&&integer(source.first)&&integer(source.last)&&source.first<=source.last&&finite(source.rate)&&source.rate>=0,'Invalid source clock');
@@ -22,15 +30,15 @@ export function compileBrowserDemo(project,registry){
   }
   const result={...beat,index,start:cursor,end:cursor+beat.frames};cursor=result.end;return result;
  });check(cursor>0,'Empty project');
- check(source.first+Math.floor((cursor-1)*source.rate*source.fps/fps)<=source.last,'Presentation exceeds source extent');
- return {...project,beats:steps,totalFrames:cursor,actionDefaults:Object.fromEntries(Object.entries(registry.actions).map(([id,r])=>[id,r.default]))};
+ check(source.first+(playerClock?elapsedSourceFrames(cursor-1,fps,source.fps,source.rate):Math.floor((cursor-1)*source.rate*source.fps/fps))<=source.last,'Presentation exceeds source extent');
+ return {...project,...(playerClock?{playerClock:true}:{}),beats:steps,totalFrames:cursor,actionDefaults:Object.fromEntries(Object.entries(registry.actions).map(([id,r])=>[id,r.default]))};
 }
 
-export function sampleBrowserDemo(project,frame){
+export function sampleBrowserDemo(project,frame,epoch){
  check(integer(frame)&&frame<project.totalFrames,'Frame outside demo');
  const beat=project.beats.find(b=>frame<b.end),local=frame-beat.start,previous=project.beats[Math.max(0,beat.index-1)];
  const actions={...project.actionDefaults};for(const a of beat.actions??[])actions[a.target]=mix(a.from,a.to,ease((local-a.start)/(a.end-a.start)));
- const sourceFrame=project.source.first+Math.floor(frame*project.source.rate*project.source.fps/project.fps);
+ const sourceFrame=project.playerClock ? (epoch?.sourceFrame ?? project.source.first)+elapsedSourceFrames(frame,project.fps,project.source.fps,project.source.rate,PLAYER_CLOCK_ORIGIN,epoch?.outputFrame ?? 0) : project.source.first+Math.floor(frame*project.source.rate*project.source.fps/project.fps);
  return {frame,local,beat,previous,view:project.views[beat.view],previousView:project.views[previous.view],actions,progress:beat.move?ease(local/beat.move):1,sourceFrame,sourceTime:sourceFrame/project.source.fps};
 }
 

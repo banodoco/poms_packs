@@ -1,18 +1,20 @@
 """Editorial wrapper around captured native frames. No application chrome is drawn."""
-import json, sys, subprocess
+import json, os, sys, subprocess
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 out=Path(sys.argv[1])
 p=json.loads((out/'compiled-project.json').read_text())
-r=json.loads((out/'receipt.json').read_text())
+pending=os.environ.get('ASTRID_DEMO_PENDING_RECEIPTS') == '1'
+r=json.loads((out/('receipt.pending.json' if pending else 'receipt.json')).read_text())
 assert r['frames']==p['totalFrames'] and len(r['records'])==p['totalFrames']
 assert [x['frame'] for x in r['records']]==list(range(p['totalFrames']))
 assert len(list((out/'frames').glob('*.jpg')))==p['totalFrames']
 w,h=p['canvas']['width'],p['canvas']['height']
-W,H=1920,1080
+stepped=r.get('captureMode') == 'stepped'
+W,H=(w,h) if stepped else (1920,1080)
 max_scale=max(record['camera']['scale'] for record in r['records'])
 fit=min(1,W/(w*max_scale),(H-128)/(h*max_scale))
-movie=out/p.get('outputFile',f"{p['id']}.mp4")
+movie=out/('.astrid-pending.mp4' if pending else p.get('outputFile',f"{p['id']}.mp4"))
 def editorial_font(size):
     try:
         return ImageFont.truetype('DejaVuSans.ttf', size)
@@ -24,7 +26,13 @@ cmd=['ffmpeg','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(p
 proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
 for record in r['records']:
     n=record['frame']; beat=next(b for b in p['beats'] if b['id']==record['beat'])
-    im=Image.open(out/'frames'/f'{n:05d}.jpg').convert('RGB');assert im.size==(w,h)
+    im=Image.open(out/'frames'/f'{n:05d}.jpg').convert('RGB')
+    if stepped:
+        density=p['deviceScaleFactor']
+        assert isinstance(density,(int,float)) and density>0
+        assert im.size==(round(w*density),round(h*density))
+    else:
+        assert im.size==(w,h)
     frame=Image.new('RGB',(W,H),'#101113');d=ImageDraw.Draw(frame)
     d.text((160,22),beat['section'],font=small,fill='#a6a9af')
     d.text((160,49),beat['title'],font=title,fill='#f3f4f6')

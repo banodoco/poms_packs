@@ -35,6 +35,7 @@ export interface DemoDefinition {
  outputFile?: string;
  fps: number;
  canvas: {width:number; height:number};
+ deviceScaleFactor?: number;
  workspace: DemoWorkspace;
  source: {id:string; binding:string; fps:number; first:number; last:number; rate:number};
  nativeExtensions?: readonly string[];

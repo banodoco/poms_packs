@@ -5,6 +5,7 @@ usage() {
   echo 'Usage: local.sh APP OUTPUT serve|smoke|full [--timeline FILE | --demo ID] [--hide-chat] [--theme dark|light]' >&2
   echo 'Timeline options: --start SECONDS --seconds SECONDS' >&2
   echo 'Named demos use ASTRID_DEMO_FIXTURES and accept ASTRID_DEMO_DEFAULT.' >&2
+  echo 'Set ASTRID_DEMO_STEPPED_CLOCK=1 to opt into stepped real-playback capture.' >&2
   exit 2
 }
 
@@ -75,6 +76,57 @@ fi
 mkdir -p "$output_arg"
 out=$(cd "$output_arg" && pwd)
 
+# Claim the output atomically before inspecting or writing it. Only the owner
+# may clean artifacts, and an existing lock is always treated as user data.
+output_owned=0
+output_lock="$out/.astrid-capture-lock"
+if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && $mode != serve ]]; then
+  if ! mkdir -- "$output_lock" 2>/dev/null; then
+    echo 'Stepped capture requires a fresh, empty output directory (already claimed).' >&2
+    exit 1
+  fi
+  if [[ -n $(find "$out" -mindepth 1 -maxdepth 1 ! -name '.astrid-capture-lock' -print -quit) ]]; then
+    rmdir -- "$output_lock"
+    echo 'Stepped capture requires a fresh, empty output directory.' >&2
+    exit 1
+  fi
+  output_owned=1
+fi
+
+stage=
+vite_pid=
+cleanup() {
+  local status=$?
+  if [[ $status -ne 0 && $output_owned == 1 && $mode == full ]]; then
+    # This request claimed an empty output directory. Remove only its own
+    # pending or partially published success artifacts, retaining diagnostics.
+    rm -f -- "$out/smoke/smoke-receipt.pending.json" "$out/full/receipt.pending.json" \
+      "$out/smoke/smoke-receipt.json" "$out/full/receipt.json"
+    rm -f -- "$out/full/.astrid-pending.mp4"
+    if [[ -f $out/full/compiled-project.json ]]; then
+      local movie_name
+      movie_name=$(python3 - "$out/full/compiled-project.json" <<'PYCLEAN'
+import json, re, sys
+with open(sys.argv[1]) as file: project=json.load(file)
+name=project.get('outputFile', f"{project['id']}.mp4")
+if not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.mp4', name): raise ValueError('invalid movie name')
+print(name)
+PYCLEAN
+) || movie_name=
+      if [[ -n $movie_name ]]; then rm -f -- "$out/full/$movie_name"; fi
+    fi
+  fi
+  if [[ -n $vite_pid ]]; then
+    kill "$vite_pid" 2>/dev/null || true
+    wait "$vite_pid" 2>/dev/null || true
+  fi
+  if [[ -n $stage ]]; then rm -rf -- "$stage"; fi
+  if [[ $output_owned == 1 ]]; then rmdir -- "$output_lock"; fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 if [[ ! -f "$app/node_modules/vite/bin/vite.js" ]]; then
   echo 'Install App dependencies with npm ci --legacy-peer-deps before launching.' >&2
   exit 1
@@ -82,18 +134,6 @@ fi
 
 mkdir -p "$app/examples"
 stage=$(mktemp -d "$app/examples/astrid-video-demo-XXXXXX")
-vite_pid=
-cleanup() {
-  if [[ -n $vite_pid ]]; then
-    kill "$vite_pid" 2>/dev/null || true
-    wait "$vite_pid" 2>/dev/null || true
-  fi
-  rm -rf -- "$stage"
-}
-trap cleanup EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-
 mkdir "$stage/demos"
 cp "$here/index.html" "$here/entry.tsx" "$here/demo-types.ts" "$stage/"
 definition_dir="$stage/demos/$demo"
@@ -138,9 +178,22 @@ echo "Astrid demo is available at $ASTRID_DEMO_URL"
 if [[ $mode == serve ]]; then
   wait "$vite_pid"
 else
+  if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && $mode == full ]]; then export ASTRID_DEMO_PENDING_RECEIPTS=1; fi
   node --experimental-strip-types "$here/capture.mjs" "$app" "$definition_dir" "$out/smoke" smoke
   if [[ $mode == full ]]; then
     node --experimental-strip-types "$here/capture.mjs" "$app" "$definition_dir" "$out/full" full
     python3 "$here/encode.py" "$out/full"
+    if [[ ${ASTRID_DEMO_PENDING_RECEIPTS:-} == 1 ]]; then
+      python3 - "$out" <<'PYFINAL'
+import json, os, sys
+from pathlib import Path
+out=Path(sys.argv[1]); full=out/'full'
+p=json.loads((full/'compiled-project.json').read_text())
+movie=full/p.get('outputFile',f"{p['id']}.mp4")
+os.replace(full/'.astrid-pending.mp4', movie)
+os.replace(out/'smoke'/'smoke-receipt.pending.json', out/'smoke'/'smoke-receipt.json')
+os.replace(full/'receipt.pending.json', full/'receipt.json')
+PYFINAL
+    fi
   fi
 fi
