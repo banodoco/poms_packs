@@ -71,7 +71,8 @@ try {
  const needed=new Set((config.clips??[]).filter(c=>!sourceTracks.has(c.track)&&c.asset).map(c=>c.asset));
  for(const revision of spec.timeline?.revisions??[])for(const edit of revision.clips??[])if(edit.asset)needed.add(edit.asset);
  for(const id of needed){const asset=registry[id];if(!asset?.file||! /^(video|image)\//.test(asset.type??''))continue;const base=asset.file.startsWith('/')?join(app,'public'):directory;const name=asset.file.startsWith('/')?asset.file.slice(1):asset.file.replace(new RegExp(`^\\./demos/${spec.id}/`),'');const path=resolve(base,name),rel=relative(base,path);if(!rel||rel.startsWith('..')||isAbsolute(rel)||!(await stat(path)).isFile())throw Error(`Asset ${id} has no readable fixture file`);}
- const analysis=await page.evaluate(w=>window.astridWorkspaceLoader.analyze(w),spec.workspace);
+ const hasEffectsExtensions=await page.evaluate(id=>window.astridWorkspaceLoader.hasEffectsExtensions(id),id);
+ const analysis=await page.evaluate(({workspace,options})=>window.astridWorkspaceLoader.analyze(workspace,options),{workspace:spec.workspace,options:{modern:'poses' in spec,nativeExtensions:spec.nativeExtensions??[],hasEffectsExtensions,timeline:spec.timeline}});
  await writeFile(join(directory,'.workspace-inspection.json'),JSON.stringify(analysis));
  if(archivePath||spec.workspace?.seed&& !archiveArg)await writeFile(join(directory,'definition.ts'),`export default ${JSON.stringify(spec)};\n`);
 } finally {await browser.close();}

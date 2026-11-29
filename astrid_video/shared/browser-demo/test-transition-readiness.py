@@ -52,12 +52,27 @@ shutil.copyfile(root/'video.mp4',demo/'media/video.mp4');shutil.copyfile(root/'s
 seed=copy.deepcopy(registry)
 for index,name in enumerate(('video.mp4','still.webp')):
  seed['assets'][f'a{index}'].pop('media_id');seed['assets'][f'a{index}']['file']=f'./demos/revision/media/{name}'
-definition={'id':'revision','title':'Revision','fps':24,'canvas':{'width':1600,'height':900},'workspace':{'id':'p','projectName':'P','timelineId':'t','timelineName':'T','seed':{'config':transition,'registry':seed}},'panels':{'inspector':'host:properties'},'duration':1.4,'poses':[{'at':0,'layout':'dock','panel':'inspector','lanes':[]}],'timeline':{'revisions':[{'at':.25,'duration':.2,'clips':[{'id':'c1','at':.8}]}]},'playback':[{'at':0,'action':'play'}]}
+definition={'id':'revision','title':'Revision','fps':24,'canvas':{'width':1600,'height':900},'workspace':{'id':'p','projectName':'P','timelineId':'t','timelineName':'T','seed':{'config':transition,'registry':seed}},'panels':{'inspector':'host:properties'},'duration':1.4,'poses':[{'at':0,'layout':'dock','panel':'inspector','lanes':[]}],'timeline':{'revisions':[{'at':.25,'duration':.2,'clips':[{'id':'c1','at':1.125}]}]},'playback':[{'at':0,'action':'play'}]}
 (demo/'definition.ts').write_text('export default '+json.dumps(definition)+';\n')
 revision_env={**env,'ASTRID_DEMO_FIXTURES':str(fixtures),'ASTRID_DEMO_STEPPED_CLOCK':'1'}
 p=subprocess.run([str(here/'local.sh'),str(app),str(root/'revision'),'smoke','--demo','revision'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 (root/'revision.log').write_text(p.stdout);assert p.returncode==0,p.stdout
-revised=json.loads((root/'revision/smoke/smoke-receipt.json').read_text())['frameAudit'];assert any(15<=f['sourceFrame']<19 and len(f['media']['videos'])==1 and len(f['media']['images'])==1 for f in revised),revised
+revised=json.loads((root/'revision/smoke/smoke-receipt.json').read_text())['frameAudit'];assert all(not f['media']['images'] for f in revised if f['sourceFrame']<=22) and any(f['sourceFrame']==23 and len(f['media']['videos'])==1 and len(f['media']['images'])==1 for f in revised),revised
+# Canonical occurrence edits must fail before capture, in both inspect and smoke.
+bad=copy.deepcopy(definition);bad['id']='canonical-edit';bad['workspace']['seed']['config']['clips'][1]['app']={'canonicalTiming':{'occurrenceStartMs':1000,'occurrenceDurationMs':1000}}
+for item in bad['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/canonical-edit/')
+badDir=fixtures/'canonical-edit';shutil.copytree(demo/'media',badDir/'media');(badDir/'definition.ts').write_text('export default '+json.dumps(bad)+';\n')
+for mode in ('inspect','smoke'):
+ p=subprocess.run([str(here/'local.sh'),str(app),str(root/('canonical-edit-'+mode)),mode,'--demo','canonical-edit'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+ (root/('canonical-edit-'+mode+'.log')).write_text(p.stdout);assert p.returncode and 'Timeline revision 1 clip c1' in p.stdout and 'canonical timing' in p.stdout,p.stdout
+ assert not (root/('canonical-edit-'+mode)/'smoke/smoke-receipt.json').exists()
+# Transcript-only native extension must not block a supported numeric fade.
+transcript=copy.deepcopy(definition);transcript['id']='transcript-fade';transcript.pop('timeline');transcript['nativeExtensions']=['haus.astrid.transcript-lane'];transcript['workspace']['seed']['config']['clips'][0]['effects']={'fade_in':.25}
+for item in transcript['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/transcript-fade/')
+tDir=fixtures/'transcript-fade';shutil.copytree(demo/'media',tDir/'media');(tDir/'definition.ts').write_text('export default '+json.dumps(transcript)+';\n')
+p=subprocess.run([str(here/'local.sh'),str(app),str(root/'transcript-fade'),'smoke','--demo','transcript-fade'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+(root/'transcript-fade.log').write_text(p.stdout);assert p.returncode==0,p.stdout
+f=json.loads((root/'transcript-fade/smoke/smoke-receipt.json').read_text())['frameAudit'];assert not f[0]['media']['videos'] and any(x['media']['videos'] for x in f[1:]),f
 # Valid archive integrity with a broken incoming image must fail at overlap.
 broken=b'not a decodable webp';brokenHash=hashlib.sha256(broken).hexdigest();brokenMedia=copy.deepcopy(media);brokenMedia[1].update(sha256=brokenHash,size=len(broken));brokenRegistry=copy.deepcopy(registry);brokenRegistry['assets']['a1']['media_id']='sha256:'+brokenHash
 bad=root/'broken.astrid'

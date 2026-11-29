@@ -148,11 +148,11 @@ function setModernMedia(authored:readonly ResolvedTimelineClip[]){
   const {from,effectiveDuration}=clipSequenceTiming(clip,sourceFps,predecessor);
   const transition=clip.transition,transitionId=transitionReferenceId(transition);
   if(transition&&transitionId!=='cross-fade'&&transitionId!=='crossfade'&&transitionId!=='fade')throw Error(`Clip ${clip.id}: transition ${transitionId} has unsupported media visibility`);
-  if((demo.nativeExtensions?.length||effects?.extensions?.length)&&(clip.entrance||clip.exit||clip.continuous))throw Error(`Clip ${clip.id}: extension-provided media visibility cannot be verified`);
+  if((demo.nativeExtensions?.some(id=>id!=='haus.astrid.transcript-lane')||effects?.extensions?.length)&&(clip.entrance||clip.exit||clip.continuous))throw Error(`Clip ${clip.id}: extension-provided media visibility cannot be verified`);
   const entrance=(clip.entrance as {id?:string;type?:string}|undefined)?.id??clip.entrance?.type,exit=(clip.exit as {id?:string;type?:string}|undefined)?.id??clip.exit?.type;
   if(entrance&&entrance!=='fade')throw Error(`Clip ${clip.id}: entrance ${entrance} has unsupported media visibility`);
   if(exit&&exit!=='fade-out')throw Error(`Clip ${clip.id}: exit ${exit} has unsupported media visibility`);
-  if(clip.continuous&&!Object.hasOwn(continuousEffects,clip.continuous.type))throw Error(`Clip ${clip.id}: continuous media visibility cannot be verified`);
+  if(clip.continuous&&!Object.prototype.hasOwnProperty.call(continuousEffects,clip.continuous.type))throw Error(`Clip ${clip.id}: continuous media visibility cannot be verified`);
   const transitionFrames=transitionReferenceFrames(transition,sourceFps),record=transitionId?resolveTransition(transitionId):undefined;
   const occurrence:MediaOccurrence={id:clip.id,start:from,end:from+effectiveDuration,src:new URL(asset.file,document.baseURI).href,visible(frame){
    const local=frame-from;
