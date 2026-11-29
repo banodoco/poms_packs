@@ -6,9 +6,10 @@ from render_scene import plan,render_boundary
 from encode import encode_project,write_receipt
 from app_demo import capture_cached
 from sequence_media import digest as media_digest
+from quadtree_drift import options
 P=Path(__file__).resolve().parent
 
-def run(*a):sp.run([str(x) for x in a],check=True)
+def run(*a,env=None):sp.run([str(x) for x in a],check=True,env=env)
 def read(p):return json.loads(p.read_text())
 def write(p,o):p.write_text(json.dumps(o,indent=2)+'\n')
 def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
@@ -17,7 +18,10 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
+ keys=('backgroundTreatment','driftSpeed','driftOpacity','driftGain','opaqueEntrance','showConnections','excludeObjects')
+ default=options({k:m[k] for k in keys if k in m})
  w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};capture_tracks={};capture_sources={};capture_details={};scene_inputs={};finished=set();pending=list(by)
+ materials={id:options({**default,**{k:s[k] for k in keys if k in s}}) for id,s in by.items()}
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
  publishers=[s['publishAsset'] for s in m['renderOrder'] if s.get('publishAsset')]
  if len(publishers)!=len(set(publishers)):raise ValueError('Duplicate published asset')
@@ -32,7 +36,7 @@ def render_project(root,manifest):
  def length(id):return by[id]['endFrame']-by[id]['startFrame']
  def endpoint(id,frame):
   s=specs[id];engine={'agent-at-work':'activity','living-composition':'composition','timeline-assembly':'timeline'}[by[id]['engine']]
-  return dict(source=dict(engine=engine,params=s['composition'] if engine=='composition' else s['params'],**({'mode':s.get('mode','assemble')} if engine=='timeline' else {})),frames=length(id),frame=frame)
+  return dict(source=dict(engine=engine,params=s['composition'] if engine=='composition' else s['params'],**({'mode':s.get('mode','assemble')} if engine=='timeline' else {})),frames=length(id),frame=frame,material=materials[id])
  def render(id):
   row=by[id];n=length(id);dest=root/row['output'];engine=row['engine'];path=resolved/(id+'.json')
   if engine=='app-demo':
@@ -90,15 +94,16 @@ def render_project(root,manifest):
    sources={asset:capture_sources[asset] for asset in requested & allowed}
    if sources:s['mediaSources']=sources
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
+  env={**os.environ,'ASTRID_VIDEO_MATERIAL_OPTIONS':json.dumps(materials[id])}
   is_sequence=engine=='continuous-sequence' and 'graph' not in s
   if 'graph' in s:
-   run('python',P/'render_scene.py',path,dest,assets)
+   run('python',P/'render_scene.py',path,dest,assets,env=env)
    assert count(dest)==n,(id,count(dest),n)
   elif is_sequence:
    dest.parent.mkdir(parents=True,exist_ok=True)
    fd,receipt_name=tempfile.mkstemp(prefix='.'+dest.stem+'-media-',suffix='.json',dir=dest.parent);os.close(fd);media_receipt=Path(receipt_name);media_receipt.unlink()
    try:
-    run('python',P/'render_sequence.py',path,dest,assets,w,h,fps,media_receipt)
+    run('python',P/'render_sequence.py',path,dest,assets,w,h,fps,media_receipt,env=env)
     assert count(dest)==n,(id,count(dest),n)
     inputs=read(media_receipt)
     for asset,info in s.get('mediaSources',{}).items():
@@ -108,7 +113,7 @@ def render_project(root,manifest):
    finally:media_receipt.unlink(missing_ok=True)
   else:
    renderer={'living-composition':'render_composition.py','agent-at-work':'render_activity.py','timeline-assembly':'render_timeline.py'}[engine]
-   run('python',P/renderer,path,dest,w,h,fps,assets)
+   run('python',P/renderer,path,dest,w,h,fps,assets,env=env)
    assert count(dest)==n,(id,count(dest),n)
   if row.get('entry'):
    e=row['entry'];k=e['frames'];src=e['from'];assert 1<k<n

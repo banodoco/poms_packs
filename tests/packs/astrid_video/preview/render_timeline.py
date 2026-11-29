@@ -3,6 +3,7 @@ from pathlib import Path
 from PIL import Image,ImageDraw,ImageFont
 from functools import lru_cache
 import cv2,numpy as np,json,subprocess,sys
+import quadtree_drift as drift
 P=Path(__file__).resolve().parent;A=P/'timeline-media';fontroot=Path('/usr/share/fonts/truetype/dejavu');cv2.setNumThreads(1)
 def configure(compiled,rate):
  global c,s,k,tracks,timeline,w,h,fps
@@ -46,8 +47,15 @@ def block_image(b):
  return card
 def draw_block(im,b):
  im.paste(block_image(b),(b['box']['x'],b['box']['y']))
-def draw(f,visible_ids=None):
- im=Image.new('RGB',(w,h),s['background']);d=ImageDraw.Draw(im);margin=c['margin'];titleY=c['titleY'];sysfont=ft(11,'mono');small=ft(14);titlefont=font(min(35*k,w*.065),'serif')
+def draw(f,visible_ids=None,material=None):
+ material=drift.options(material)
+ im=Image.new('RGB',(w,h),s['background'])
+ if drift.enabled(material):
+  items=[(b['id'],b['box']) for b in f['blocks'] if (visible_ids is None or b['id'] in visible_ids) and (b['moving'] or b['p']<1)]
+  items += [(p['id'],p['box']) for p in f['players'] if f['playerOpacity']>.05]
+  items=[(i,b) for i,b in items if i not in material['excludeObjects']]
+  layer=drift.background((w,h),items,f['frame']/fps*material['driftSpeed'],opacity=material['driftOpacity'],gain=material['driftGain'],protect_top=round(h*.14));im.paste(layer,(0,0),layer)
+ d=ImageDraw.Draw(im);margin=c['margin'];titleY=c['titleY'];sysfont=ft(11,'mono');small=ft(14);titlefont=font(min(35*k,w*.065),'serif')
  d.text((margin,titleY),c['eyebrow'],font=sysfont,fill=s['accentText']);d.text((margin,titleY+19*k),c['title'],font=titlefont,fill=s['foreground']);v=f"{f['assembled']} / {len(c['clips'])} placed" if c['mode']=='assemble' and not f['playing'] else f"{timecode(f['timelineTime'])} / {timecode(c['duration'])}";d.text((w-margin-d.textlength(v,font=sysfont),titleY+22*k),v,font=sysfont,fill=s['muted'])
  if f['playerOpacity']>0:
   playerLayer=im.copy();pd=ImageDraw.Draw(playerLayer)
@@ -69,7 +77,7 @@ def draw(f,visible_ids=None):
   if c['showTimecodes']:
    label=f"{t['at']:g}s";tx=min(tx+4*k,c['x1']-6*k-d.textlength(label,font=sysfont));d.text((tx,timeline['y']+4*k),label,font=sysfont,fill=s['muted'])
  if f.get('chromeOpacity',1)<1:im=Image.blend(Image.new('RGB',(w,h),s['background']),im,f['chromeOpacity']);d=ImageDraw.Draw(im)
- for cell in f['cells']:d.rectangle(box(cell),fill={'body':s['accent'],'shadow':s['accentText'],'light':'#FFBE79'}[cell['tone']])
+ for cell in (f['cells'] if drift.classic(material) else []):d.rectangle(box(cell),fill={'body':s['accent'],'shadow':s['accentText'],'light':'#FFBE79'}[cell['tone']])
  for b in f['blocks']:
   if visible_ids is None or b['id'] in visible_ids:
    if b.get('entry') or f.get('chromeOpacity',1)==1:draw_block(im,b)

@@ -42,7 +42,8 @@ def draw_graph(g,f,assets):
 # Domain surfaces paint their own independently resolved objects. There is one
 # handoff evaluator and one compositor; no captured screenshots or crop masks.
 class Surface:
- def __init__(self,description,assets,width,height,fps):
+ def __init__(self,description,assets,width,height,fps,material=None):
+  self.material=material
   self.d=description;self.assets=assets;self.w=width;self.h=height;self.fps=fps
   self.kind=description['kind'];self.f=description['frame']
   self.layers={x['id']:x for x in (self.f['blocks'] if self.kind=='timeline' else self.f['layers'])}
@@ -56,8 +57,8 @@ class Surface:
   return comp
  def canvas(self,exclude=()):
   renderer=self.configure()
-  if self.kind=='timeline':return renderer.draw(self.f,[x for x in self.d['visibleIds'] if x not in exclude])
-  return Image.fromarray(cv2.cvtColor(renderer.draw_frame(self.f,exclude),cv2.COLOR_BGR2RGB))
+  if self.kind=='timeline':return renderer.draw(self.f,[x for x in self.d['visibleIds'] if x not in exclude],self.material)
+  return Image.fromarray(cv2.cvtColor(renderer.draw_frame(self.f,exclude,self.material),cv2.COLOR_BGR2RGB))
  def paint(self,id,source_frame=None):
   renderer=self.configure();layer=self.layers[id]
   if source_frame is not None and (layer.get('kind')=='video' or layer.get('content',{}).get('kind')=='video'):
@@ -68,7 +69,7 @@ class Surface:
 
 def boundary_images(boundary,assets):
  compiled=plan('boundary',boundary=boundary)[0];w,h,fps=(boundary[k] for k in ('width','height','fps'))
- source=Surface(compiled['source'],assets,w,h,fps);target=Surface(compiled['target'],assets,w,h,fps)
+ source=Surface(compiled['source'],assets,w,h,fps,boundary['from'].get('material'));target=Surface(compiled['target'],assets,w,h,fps,boundary['to'].get('material'))
  ids=[o['id'] for o in boundary['objects']];enter=boundary['enter'];a=source.canvas(ids);b=target.canvas(ids+enter)
  for f in compiled['frames']:
   if f['frame']==0:yield source.canvas();continue
