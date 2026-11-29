@@ -1,7 +1,7 @@
 schema_version: 3
 id: astrid_video
 name: Astrid Video
-version: 0.22.0
+version: 0.23.0
 status: active
 domain: media
 stability: experimental
@@ -292,6 +292,14 @@ resources:
   path: docs/skills/choreographing-continuous-sequences/SKILL.md
 - kind: skill
   path: docs/skills/demonstrating-astrid-app/SKILL.md
+- kind: skill
+  path: docs/skills/animating-astrid-mink/SKILL.md
+- kind: skill
+  path: docs/skills/ui-character-transitions/SKILL.md
+- kind: skill
+  path: docs/skills/reviewing-mascot-continuity/SKILL.md
+- kind: reference
+  path: docs/references/ui-character-entry.md
 - kind: reference
   path: docs/references/app-demo.md
 - kind: reference

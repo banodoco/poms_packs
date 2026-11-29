@@ -15,4 +15,4 @@ Use after [performing with Astrid's Mink](../performing-with-astrid-mink/SKILL.m
 - For one-shot pointing, play once and hold the actual terminal pose until departure. Do not silently fall back to idle or loop the point.
 - Use [UI character transitions](../ui-character-transitions/SKILL.md) for entering a panel or avatar recess and [reviewing mascot continuity](../reviewing-mascot-continuity/SKILL.md) for proof.
 
-Existing native cues are documented in the performer contract. Target-directed slot entry and avatar settlement are candidate reusable primitives, not claims of admitted native effects. Keep project-specific positions/timing outside the pack; prefer extending existing mechanisms only where required.
+Existing native cues are documented in the performer contract. Target-directed slot entry and avatar settlement exist as offline preview primitives ([UI character entry](../../references/ui-character-entry.md)); they are not admitted native effects. Keep project-specific positions/timing outside the pack; prefer extending existing mechanisms only where required.

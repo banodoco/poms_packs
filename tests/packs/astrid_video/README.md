@@ -1,3 +1,7 @@
+# Astrid Video v0.23 — UI character entry
+
+Adds offline preview primitives for a performer entering a UI surface through an opening that belongs to the panel. They cover aperture geometry derived from panel geometry, a real occluder hole and recess, landmark placement, a monotone arrival path with no overshoot, and a continuity audit (`preview/ui_character_entry.py`, test `preview/test_ui_character_entry.py`). Face-centre landmarks for the calibrated v31 performer are in `astrid_video/review/mink-performer/v31/head-landmarks.json`. The UI transitions skill and the new [UI character entry reference](../../../astrid_video/docs/references/ui-character-entry.md) route to them. The animating, UI-transition and continuity-review skills are now declared in `pack.yaml`. The validator checks that every skill the root skill routes to is declared. Not an admitted native effect.
+
 # Astrid Video v0.22 — App Demo footage
 
 Use the real Astrid editor to record a fixture-backed conversation, timeline edit or playback sequence. The [App Demo reference](../../../astrid_video/docs/references/app-demo.md) covers the authoring schema, local capture, output files and limits. The [two-scene project](preview/examples/app-demo-project/README.md) exercises the runner and capture reuse.

@@ -20,7 +20,7 @@ Use a skill waterfall: decide the creative job first, then choose a composition,
 - Showing real agent activity and its evolving outputs: [Showing agent work](skills/showing-agent-work/SKILL.md).
 - Adding a purposeful mascot appearance: [Performing with Astrid’s mink](skills/performing-with-astrid-mink/SKILL.md).
 - Animating a selected mascot performance: [Animating Astrid’s Mink](skills/animating-astrid-mink/SKILL.md).
-- Character entry, occlusion and avatar handoffs: [UI character transitions](skills/ui-character-transitions/SKILL.md).
+- Character entry, occlusion and avatar handoffs: [UI character transitions](skills/ui-character-transitions/SKILL.md) (technical contract: [UI character entry](references/ui-character-entry.md)).
 - Frame-level character continuity review: [Reviewing mascot continuity](skills/reviewing-mascot-continuity/SKILL.md).
 - A missing mascot gesture, after checking existing cues: [Creating mink animations](skills/creating-mink-animations/SKILL.md).
 - Building or refining a reusable effect: [Designing Astrid effects](skills/designing-astrid-effects/SKILL.md).
