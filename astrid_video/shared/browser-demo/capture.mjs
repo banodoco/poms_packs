@@ -425,7 +425,12 @@ const host={
    const events=await call('patchAudit');for(const event of events.slice(patchAudit.length))patchAudit.push({...event,frame:plan.frame});
    if(chatVisible&&definition.chat){
     const items=plan.conversation.filter(item=>item.kind==='tool_group');
-    const labels=await chat.locator('[data-conversation-presentation="shared-v1"] button[aria-expanded][aria-controls][aria-describedby]').allTextContents();
+    const labels=await chat.locator('[data-conversation-presentation="shared-v1"] button[aria-expanded][aria-controls][aria-describedby]').evaluateAll(buttons=>buttons.map(button=>{
+     const status=document.getElementById(button.getAttribute('aria-describedby')??'');
+     if(!status||!button.contains(status))throw Error('Missing conversation action status');
+     for(let node=status;node;node=node.parentElement){const style=getComputedStyle(node);if(node.hidden||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)throw Error('Hidden conversation action status');}
+     return `${button.getAttribute('aria-label')??''}${status.innerText}`;
+    }));
     if(labels.length!==items.length)throw Error(`Conversation action count mismatch at output ${plan.frame}`);
     for(let index=0;index<items.length;index++){
      const item=items[index],text=labels[index],state=assertDisplayedAction(item,text,plan.frame);
