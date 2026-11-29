@@ -107,6 +107,8 @@ A modern full capture writes these files beneath the chosen output directory.
 | `full/anchors.json`, `full/frames/` | Inspect visible DOM boxes on each frame in logical canvas coordinates, and the full-density PNGs. |
 | `full/receipt.json`, `full/compiled-project.json`, `full/ffprobe.json` | Inspect App and pack commits, per-frame source position and snapshot, the compiled cues, capture limits and measured media dimensions, fps and frame count. |
 
+A scripted conversation is director-authored; live assistant or tool outcomes are not reproduced. Real-App chat comparison is unavailable because local Runtime chat returns 503 without external model activity. Scripted-chat capture receipts record this limit.
+
 In modern smoke and full receipts, `patchAudit` records the App’s patch IDs and outcomes with their output frames. Use it to check that each edit was applied once. With scripted chat visible, `actionAudit` records each change of displayed tool status with the action ID, frame, state and displayed text.
 
 To check repeatability, run the same full capture into another empty directory and compare `full/frames` with `node astrid_video/shared/browser-demo/compare-frames.mjs FIRST/full/frames SECOND/full/frames`. Read `vite.log` and the capture phase's `diagnostics.json` if a capture fails.
