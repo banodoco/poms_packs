@@ -30,7 +30,7 @@ metadata:
       transitionSpeed: 1.5
       restJitter: 0.2
       organismFlow: 1.5
-  sourceClosureSha256: sha256:ab1f8cb772d1709c318b9fb7537e1754e6e6d02d142c6d3bd70a840d5f31f2be
+  sourceClosureSha256: sha256:6fdefb17aadea458bba06ca8ff991ac9f7ddca17595f970a6f8515dae4380add
 defaults:
   version: 1
   theme: day

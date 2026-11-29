@@ -1,0 +1,30 @@
+{
+  "duration": 1,
+  "params": {
+    "world": {
+      "width": 1,
+      "height": 1
+    },
+    "panels": [
+      {
+        "id": "title",
+        "kind": "title",
+        "title": "Passing Shapes",
+        "subtitle": "A closer look at the timeline",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        }
+      }
+    ],
+    "camera": [
+      {
+        "at": 0,
+        "target": "title",
+        "mode": "cut"
+      }
+    ]
+  }
+}

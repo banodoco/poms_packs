@@ -1,5 +1,5 @@
 /** Deterministic, frame-pure motion shared by the pack and preview. */
-import {resolveStyle, THEMES, type ThemeName} from "../style";
+import {resolveStyle, THEMES, type ThemeName} from "../style.ts";
 export type Direction = 'left-to-right'|'right-to-left'|'top-to-bottom'|'bottom-to-top'|'alternate';
 export type CrawlStyle = 'clean'|'ragged'|'noisy'|'chunky';
 export type Settings = {

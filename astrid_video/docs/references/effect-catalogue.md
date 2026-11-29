@@ -1,6 +1,10 @@
 # Astrid Video — effect catalogue and integration
 
-A reusable visual language for Astrid demos, creative experiments and technical explainers. Version 0.15.0 is a review candidate, not an admitted production pack.
+A reusable visual language for Astrid demos, creative experiments and technical explainers. See the pack manifest for the source version and the native integration guide for host admission.
+
+## Footage tools
+
+**App Demo** captures a fixture-backed edit in the real Astrid App, including timed chat, timeline revisions, panel and lane changes, and playback. Use its silent movie or FFV1 intermediate as source footage. The project runner can reuse the recording while you edit later scenes. [App Demo reference](app-demo.md) · [Demonstrating Astrid App](../skills/demonstrating-astrid-app/SKILL.md)
 
 ## Style and themes
 

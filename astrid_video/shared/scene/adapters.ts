@@ -1,13 +1,13 @@
 /** Domain frame plans projected into the same resolved object contract. */
-import type {Bounds} from './primitives';
-import type {ObjectState,Snapshot} from './objects';
-import {compileActivity,activityFrame,type ActivitySettings} from '../activity/model';
-import {compileTimeline,timelineFrame,type Settings,type Mode} from '../timeline/model';
-import {compile} from '../composition/compile';
-import {framePlan} from '../composition/engine';
-import type {Composition,Compiled} from '../composition/types';
-import {compileSequence,sequenceFrame,type Sequence} from '../sequence/model';
-import {graphSnapshot,type Graph} from './graph';
+import type {Bounds} from './primitives.ts';
+import type {ObjectState,Snapshot} from './objects.ts';
+import {compileActivity,activityFrame,type ActivitySettings} from '../activity/model.ts';
+import {compileTimeline,timelineFrame,type Settings,type Mode} from '../timeline/model.ts';
+import {compile} from '../composition/compile.ts';
+import {framePlan} from '../composition/engine.ts';
+import type {Composition,Compiled} from '../composition/types.ts';
+import {compileSequence,sequenceFrame,type Sequence} from '../sequence/model.ts';
+import {graphSnapshot,type Graph} from './graph.ts';
 export type SceneSource={engine:'activity';params:ActivitySettings}|{engine:'timeline';params:Settings;mode:Mode}|{engine:'composition';params:Composition}|{engine:'sequence';params:Sequence}|{engine:'graph';params:Graph & {mediaBindings?:Record<string,string>}};
 const offset=(b:Bounds,x:number,y:number):Bounds=>({...b,x:b.x+x,y:b.y+y});
 export function compositionSnapshot(c:Compiled,frame:number):Snapshot{

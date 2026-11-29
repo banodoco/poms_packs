@@ -1,4 +1,4 @@
-import type {Composition} from './types';
+import type {Composition} from './types.ts';
 export const DEFAULT_COMPOSITION:Composition={
   "version": 1,
   "theme": "day",

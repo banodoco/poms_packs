@@ -1,4 +1,4 @@
-import type {Rect,LayoutContext,LayoutFn} from '../shared/composition/types';
+import type {Rect,LayoutContext,LayoutFn} from '../shared/composition/types.ts';
 const G=.035;
 const sub=(a:Rect,x:number,y:number,w:number,h:number):Rect=>({x:a.x+x*a.width,y:a.y+y*a.height,width:w*a.width,height:h*a.height});
 // Fit actual media aspect inside a slot. Canvas fractions have unequal physical axes.

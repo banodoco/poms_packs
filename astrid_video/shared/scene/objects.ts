@@ -1,6 +1,6 @@
 /** Canonical resolved identity, geometry and media clock. Domain-specific
  * appearance belongs to renderer plans, not the object identity. */
-import {type Bounds,inBounds,normalizedAnchor} from './primitives';
+import {type Bounds,inBounds,normalizedAnchor} from './primitives.ts';
 export type ObjectState={id:string;kind:'image'|'video'|'label'|'text'|'container'|'shape';box:Bounds;asset?:string;binding?:string;sourceFrame:number;parent?:string;visible:boolean;representation:string;label?:string};
 export type Snapshot={width:number;height:number;fps:number;frame:number;objects:ObjectState[]};
 export function objectAt(s:Snapshot,id:string):ObjectState{

@@ -1,9 +1,9 @@
 import {useMemo,type ReactElement,type CSSProperties} from 'react';
 import {AbsoluteFill,Freeze,Img,OffthreadVideo,staticFile,useCurrentFrame,useVideoConfig} from 'remotion';
-import {compileTimeline,timelineFrame,formatTime,type Settings,type Mode,type TimelineFrame} from './model';
-import {FONTS} from '../style';
-import {mediaFor,validateVideoRange,type MediaSettings} from '../media';
-import {ease,type Bounds,type Tone} from '../organism';
+import {compileTimeline,timelineFrame,validateRevisionMedia,formatTime,type Settings,type Mode,type TimelineFrame} from './model.ts';
+import {FONTS} from '../style.ts';
+import {mediaFor,validateVideoRange,type MediaSettings} from '../media.ts';
+import {ease,type Bounds,type Tone} from '../organism.ts';
 const position=(b:Bounds):CSSProperties=>({position:'absolute',left:b.x,top:b.y,width:b.width,height:b.height});
 const resolved=(v:string)=>/^(https?:|blob:|data:|\/)/.test(v)?v:staticFile(v);
 export function Media({slot,kind,frame,settings,fps,fit='cover'}:{slot:string;kind:'image'|'video';frame:number;settings:MediaSettings;fps:number;fit?:'cover'|'contain'}):ReactElement{
@@ -14,7 +14,7 @@ export function Media({slot,kind,frame,settings,fps,fit='cover'}:{slot:string;ki
 }
 export function TimelineView({clip,params,fps,mode,frameOverride,canvas,visibleIds}:{clip:{hold?:number};params:unknown;fps:number;mode:Mode;frameOverride?:number;canvas?:{width:number;height:number};visibleIds?:string[]}):ReactElement{
  const localFrame=useCurrentFrame(),native=useVideoConfig(),v=canvas?{...native,...canvas}:native,frame=frameOverride??localFrame,input=params as Settings,total=Math.max(1,Math.round((clip.hold??v.durationInFrames/fps)*fps));
- const c=useMemo(()=>{const x=compileTimeline(input,mode,v.width,v.height,fps,total);for(const item of x.clips)if(item.kind==='video')validateVideoRange(mediaFor(input,item.asset!,'video'),item.sourceStart,item.sourceStart+item.duration,fps);for(const item of x.clips){const change=x.changes[item.id];if(!change||item.kind==='label')continue;const media=mediaFor(input,change.asset!,item.kind);if(item.kind==='video')validateVideoRange(media,item.sourceStart,item.sourceStart+change.duration,fps);}for(const p of x.panels)validateVideoRange(mediaFor(input,p.asset,'video'),p.sourceStart,p.sourceStart+x.duration,fps);return x;},[input,mode,v.width,v.height,fps,total]);
+ const c=useMemo(()=>{const x=compileTimeline(input,mode,v.width,v.height,fps,total);for(const item of x.clips)if(item.kind==='video')validateVideoRange(mediaFor(input,item.asset!,'video'),item.sourceStart,item.sourceStart+item.duration,fps);validateRevisionMedia(x,input,fps);for(const p of x.panels)validateVideoRange(mediaFor(input,p.asset,'video'),p.sourceStart,p.sourceStart+x.duration,fps);return x;},[input,mode,v.width,v.height,fps,total]);
  const f=timelineFrame(c,Math.min(total-1,frame)),{style:s,scale:k}=c;
  const sm=Math.max(10,14*k),sys=Math.max(9,11*k),trackFont=Math.max(9,13*k),paths:Record<Tone,string[]>={body:[],shadow:[],light:[]};
  for(const p of f.cells)paths[p.tone].push(`M${p.x} ${p.y}h${p.width}v${p.height}h-${p.width}z`);

@@ -18,7 +18,7 @@ metadata:
     visualizer.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:f5b16e8b0d32003c6d58f112cb785364e8327d74479a510375c74fbb1d5b55ca
+  sourceClosureSha256: sha256:ae5e5aac31c10dba8c785d7c87e3176691eab78ee5ad69f4f39c335d513f4a3a
 defaults:
   theme: day
   title: Astrid at work.
@@ -423,10 +423,75 @@ schema:
                 type: number
                 minimum: 0
                 maximum: 3
+              revisions:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                  - at
+                  - duration
+                  - clips
+                  properties:
+                    at:
+                      type: number
+                      minimum: 0
+                    duration:
+                      type: number
+                      exclusiveMinimum: 0
+                    clips:
+                      type: array
+                      minItems: 1
+                      maxItems: 16
+                      items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                        - id
+                        properties:
+                          id:
+                            type: string
+                            pattern: ^[A-Za-z0-9_-]{1,64}$
+                          at:
+                            type: number
+                            minimum: 0
+                          duration:
+                            type: number
+                            exclusiveMinimum: 0
+                          asset:
+                            type: string
+                            pattern: ^[A-Za-z0-9_-]{1,64}$
+                          label:
+                            type: string
+                            minLength: 1
+                            maxLength: 100
+                maxItems: 32
+              buildUp:
+                type: object
+                additionalProperties: false
+                properties:
+                  initial:
+                    type: array
+                    maxItems: 16
+                    uniqueItems: true
+                    items:
+                      type: string
+                      pattern: ^[A-Za-z0-9_-]{1,64}$
+                  order:
+                    type: array
+                    maxItems: 16
+                    uniqueItems: true
+                    items:
+                      type: string
+                      pattern: ^[A-Za-z0-9_-]{1,64}$
             required:
             - timelineDuration
             - tracks
             - clips
+            not:
+              required:
+              - revision
+              - revisions
           assembleAt:
             type: number
             minimum: 0
@@ -550,6 +615,16 @@ schema:
       pattern: ^#[0-9a-fA-F]{6}$
     foreground: *id006
     accent: *id006
+    pacing:
+      type: object
+      additionalProperties: false
+      required:
+      - seed
+      properties:
+        seed:
+          type: integer
+          minimum: -2147483648
+          maximum: 2147483647
   required:
   - request
   - events

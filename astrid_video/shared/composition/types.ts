@@ -1,8 +1,8 @@
-import type {ObjectState} from '../scene/objects';
-import type {Bounds, Cell, Point, Tissue} from '../organism';
-import type {ColorSettings, resolveStyle} from '../style';
-import type {Reveal, Direction, CrawlStyle} from '../deck/motion';
-import type {MediaSettings} from '../media';
+import type {ObjectState} from '../scene/objects.ts';
+import type {Bounds, Cell, Point, Tissue} from '../organism.ts';
+import type {ColorSettings, resolveStyle} from '../style.ts';
+import type {Reveal, Direction, CrawlStyle} from '../deck/motion.ts';
+import type {MediaSettings} from '../media.ts';
 export type Rect=Bounds; // normalized in authored input; pixel bounds in resolved frame plan
 export type Motion={transitionDuration?:number;transitionSpeed?:number;restJitter?:number;restSpeed?:number;organismFlow?:number;organismIntensity?:number;organismSpread?:number;organismPixelSize?:number;edgeReveal?:boolean;randomness?:number;pixelSize?:number;crawlStyle?:CrawlStyle;seed?:number;stagger?:number;direction?:Exclude<Direction,'alternate'>;compositionScale?:number};
 export type Item={kind:'image'|'video'|'text';asset?:string;text?:string;subtitle?:string;fit?:'cover'|'contain';sourceStart?:number;sourceEnd?:number;aspect?:number;scale?:number};

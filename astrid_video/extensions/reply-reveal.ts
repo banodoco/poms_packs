@@ -1,4 +1,4 @@
-import type {Composition,Item,Placement,Pose} from '../shared/composition/types';
+import type {Composition,Item,Placement,Pose} from '../shared/composition/types.ts';
 
 /** An authoring recipe, not a live agent monitor. All supplied art is ordinary
  * managed image media. The reply header survives every body state. Times are
