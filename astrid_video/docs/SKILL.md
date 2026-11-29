@@ -43,3 +43,5 @@ Read [native integration](references/native-integration.md) before the first use
 For a chat reply that reveals agent capabilities without leaving the conversation, use [Agent reply reveal](references/agent-reply-reveal.md) (authoring recipe for Living Composition).
 
 For offline cross-engine choreography and nested replies, read [Shared scene foundation](references/scene-boundaries.md). Author named scene dependencies and entry transfers, then use the common `preview/render_project.py` runner. Preserve media identities and clocks; never reconstruct a previous timeline as artwork or crop a composite frame into moving objects. The existing native schemas are unchanged.
+
+For translucent quadtree clusters and independently drifting background squares in offline projects, see [Independent drift](references/independent-drift.md). Select it through the project manifest instead of modifying the scene choreography.

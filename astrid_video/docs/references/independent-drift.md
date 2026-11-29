@@ -1,0 +1,9 @@
+# Independent drift (offline preview treatment)
+
+For a quieter geometric alternative to the original pixel organism, set `backgroundTreatment: "independent-drift"` in a production JSON manifest. The default `classic` retains the existing look. Run the usual `preview/render_project.py <manifest> --root <project>` command. The project runner passes the selected treatment to the offline domain renderers; direct preview commands can select it with `ASTRID_VIDEO_BACKGROUND=independent-drift`.
+
+The material accepts stable object IDs and the actual resolved card bounds. Irregular seeded positions are relative to the card centre. A parent square is tiled by its children at zero separation; seams and colour differences open and close continuously. Independent satellite families have different headings, rhythms, sizes and signed responses to the cards' locations. No per-frame random reset, screenshot extraction or new media geometry is needed. The background is alpha-composited before the cards and interface text. The existing routed workflow links and media timing remain.
+
+This is adapted from the approved Independent Drift motion study. Its local root positions interpolate between stable poses rather than running the study's sequential repulsion solver, so arbitrary seek order is reproducible. This is not a collision or fluid solver: unrelated squares can overlap. It is currently an offline composition/timeline treatment, including activity's nested timeline, not a declared native effect or a new default. Other scene types retain their existing treatment. The native element contracts and export qualification are unchanged.
+
+`preview/test_quadtree_drift.py` checks exact merged footprints, repeatable seeks, protected title space, alpha bounds, and off-canvas/zero-opacity cases. Use `classic` for existing rendering regressions and review actual media transitions when adopting the new look.

@@ -1,7 +1,7 @@
 """Declarative offline project runner; domain renderers own scene appearance."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import argparse,json,subprocess as sp,shutil,hashlib
+import argparse,json,subprocess as sp,shutil,hashlib,os
 from render_scene import plan,render_boundary
 P=Path(__file__).resolve().parent
 
@@ -14,6 +14,9 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
+ treatment=m.get('backgroundTreatment','classic')
+ if treatment not in ('classic','independent-drift'):raise ValueError('Unknown backgroundTreatment')
+ os.environ['ASTRID_VIDEO_BACKGROUND']=treatment
  w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};finished=set();pending=list(by)
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
  cursor=0

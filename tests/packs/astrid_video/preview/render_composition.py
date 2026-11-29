@@ -3,6 +3,7 @@ from pathlib import Path
 from collections import OrderedDict
 import subprocess, sys, json, tempfile
 import cv2, numpy as np, yaml
+import quadtree_drift as drift
 from PIL import Image, ImageDraw, ImageFont
 R=Path(__file__).resolve().parents[1];PRE=R/'preview';AS=R/'astrid_video/rendering/elements/effects/living-composition/assets'
 w,h,fps=960,540,24
@@ -64,16 +65,23 @@ def draw(out,l,pal):
  for rect in r['revealed']:
   sx,sy,rw,rh=(rect[k] for k in ('x','y','width','height'));x0,y0,x1,y1=max(0,x+sx),max(0,y+sy),min(w,x+sx+rw),min(h,y+sy+rh)
   if x1>x0 and y1>y0:out[y0:y1,x0:x1]=im[y0-y:y1-y,x0-x:x1-x]
- for rect in r['sparks']:
+ for rect in ([] if drift.enabled() else r['sparks']):
   x0,y0,x1,y1=max(0,x+rect['x']),max(0,y+rect['y']),min(w,x+rect['x']+rect['width']),min(h,y+rect['y']+rect['height'])
   if x1>x0 and y1>y0:roi=out[y0:y1,x0:x1];roi[:]=np.rint(roi*.28+np.array(bgr(pal['accent']))*.72).astype(np.uint8)
 def draw_frame(f,exclude=()):
- pal=f['palette'];out=np.full((h,w,3),bgr(pal['background']),np.uint8);tile=f['tile'];tissue(out,f['back'],pal,tile)
+ pal=f['palette'];out=np.full((h,w,3),bgr(pal['background']),np.uint8);tile=f['tile']
+ if drift.enabled():
+  items=[(l['id'],l['box']) for l in f['layers'] if l['id'] not in exclude]
+  layer=drift.background((w,h),items,f['frame']/fps,protect_top=round(h*.06))
+  im=Image.alpha_composite(Image.new('RGBA',(w,h),pal['background']),layer);out=cv2.cvtColor(np.asarray(im),cv2.COLOR_RGBA2BGR)
+  tissue(out,f['overlay'],pal,tile) # retain semantic workflow connections behind cards
+ else:tissue(out,f['back'],pal,tile)
  for l in f['layers']:
   if l['id'] not in exclude:draw(out,l,pal)
- for l in f['layers']:
-  if l['id'] not in exclude:tissue(out,l['front'],pal,tile)
- tissue(out,f['overlay'],pal,tile)
+ if not drift.enabled():
+  for l in f['layers']:
+   if l['id'] not in exclude:tissue(out,l['front'],pal,tile)
+  tissue(out,f['overlay'],pal,tile)
  return out
 
 def main():
