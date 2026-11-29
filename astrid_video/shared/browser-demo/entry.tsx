@@ -61,6 +61,7 @@ const host = mountAstridDemo(root, {
   extensions: [...nativeExtensions, ...(effects?.extensions ?? [])],
   dark: options.get('theme') !== 'light',
   captureObservation: stepped && modern,
+  patchAudit: stepped && modern,
   chat: options.get('chat') === 'off' ? false : 'chat' in demo && demo.chat ? <ScriptedConversation /> : undefined,
   chatToggle: interactive,
   themeToggle: interactive,
@@ -219,7 +220,7 @@ function decoded(frame: number) { return readiness(frame).marker; }
 const appDemo = {
   demoId: demo.id,
   contract,
-  captureSupported: () => !modern || (typeof host.controller?.observePreview === 'function' && typeof host.controller?.flushPreview === 'function'),
+  captureSupported: () => !modern || (typeof host.controller?.observePreview === 'function' && typeof host.controller?.flushPreview === 'function' && typeof host.controller?.readPatchAudit === 'function'),
   source,
   anchorSelector,
   ready: () => host.controller?.ready() === true,
@@ -274,6 +275,7 @@ const appDemo = {
       setModernMedia(updated);
     }
   },
+  patchAudit: () => {const read=controller().readPatchAudit;if(!read)throw Error('Demo patch audit unavailable');return read();},
   flushPreview: () => controller().flushPreview?.() ?? false,
   previewObservation: () => controller().observePreview?.() ?? null,
   pause: () => controller().pause(),

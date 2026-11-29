@@ -35,6 +35,15 @@ export function assertAppContract(app,commit=checkoutCommit(app)) {
  return {version:1,methods:values};
 }
 
+/** Modern receipts require the explicitly opted-in App patch audit. */
+export function assertAppPatchAudit(app,commit=checkoutCommit(app)) {
+ const fail=()=>{throw Error(`App ${commit} lacks demo patch-audit capability; modern capture requires App 1d4e0fc5a2ae2a02630b15bca131a30663cf44fd or a later compatible merge`);};
+ let source,ts;try{source=readFileSync(resolve(app,'src/app/demo/AstridDemoSurface.tsx'),'utf8');ts=createRequire(resolve(app,'package.json'))('typescript');}catch{fail();}
+ const file=ts.createSourceFile('AstridDemoSurface.tsx',source,ts.ScriptTarget.Latest,true,ts.ScriptKind.TSX);
+ const member=(name,key)=>file.statements.some(node=>ts.isInterfaceDeclaration(node)&&node.name.text===name&&node.members.some(m=>m.name&&m.name.getText(file)===key));
+ if(!member('AstridDemoSurfaceProps','patchAudit')||!member('DemoController','readPatchAudit'))fail();
+}
+
 export async function loadDemo(directory,id) {
  const filename=resolve(directory,'definition.ts');
  if (!existsSync(filename)) throw Error(`Missing definition for demo ${id}`);
