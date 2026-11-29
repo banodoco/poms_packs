@@ -436,12 +436,16 @@ try{
  await page.waitForFunction(dark=>document.documentElement.classList.contains('dark')===dark,theme==='dark',{timeout:5000});
  await page.waitForFunction(()=>document.fonts.status==='loaded');
  if(project.source.rate>0)await call('playbackRate',project.source.rate);
+ async function waitPreload(frame){
+  try{await page.waitForFunction(value=>window.__astridImportableDemo.frameReady(value),frame,{timeout:30000});}
+  catch(error){if(project.kind==='modern'){const details=await page.evaluate(value=>window.__astridImportableDemo.readinessDetails?.(value),frame).catch(()=>null);await writeFile(join(out,'preload-failure.json'),JSON.stringify(details,null,2));}throw new Error(`Preload readiness failed at source frame ${frame}`,{cause:error});}
+ }
  for(const frame of await call('preloadFrames')){
   await call('seek',frame/project.source.fps);
-  await page.waitForFunction(value=>window.__astridImportableDemo.frameReady(value),frame,{timeout:30000});
+  await waitPreload(frame);
  }
  await call('seek',project.source.first/project.source.fps);
- await page.waitForFunction(frame=>window.__astridImportableDemo.frameReady(frame),project.source.first,{timeout:30000});
+ await waitPreload(project.source.first);
  await page.clock.pauseAt(STEPPED_WALL_TIME);
  await page.evaluate(()=>window.__astridSteppedClock.lock());
  if(project.source.rate>0)await call('play');

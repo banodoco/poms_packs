@@ -50,12 +50,12 @@ Object.assign(window, {astridWorkspaceLoader:{
    if(clip.effects)for(const entry of (Array.isArray(clip.effects)?clip.effects:[clip.effects]))for(const key of Object.keys(entry))if(!['fade_in','fade_out'].includes(key))throw Error(`Clip ${clip.id} has unavailable effect ${key}`);
   }
   const {config,registry}=canonicalizeTimelinePair(workspace.seed.config,workspace.seed.registry??{assets:{}});
-  const output=projectOutputTimelineConfig({...config,registry:registry.assets}).config;
+  const output=projectOutputTimelineConfig({...config,tracks:config.tracks??[],registry:{}}).config;
   const fps=config.output.fps;
   if(options.modern){
    const unsafeExtensions=options.hasEffectsExtensions||(options.nativeExtensions??[]).some((id:string)=>id!=='haus.astrid.transcript-lane');
    for(const clip of output.clips){
-    const track=config.tracks.find((t:any)=>t.id===clip.track),asset=clip.asset?registry.assets[clip.asset]:undefined;
+    const track=(config.tracks??[]).find((t:any)=>t.id===clip.track),asset=clip.asset?registry.assets[clip.asset]:undefined;
     const media=clip.elementRef?.kind==='animation'||((!clip.elementRef||clip.elementRef.kind==='transition')&&(!clip.clipType||['media','hold','image'].includes(clip.clipType)));
     if(!media||track?.kind==='audio'||clip.clipType==='automation'||clip.enabled===false||clip.active===false||clip.disabled||clip.hidden||clip.deleted||clip.opacity===0||track?.opacity===0||!asset?.type||!(/^(video|image)/.test(asset.type)))continue;
     const transition=transitionReferenceId(clip.transition);if(clip.transition&&!['cross-fade','crossfade','fade'].includes(transition??''))throw Error(`Clip ${clip.id}: transition ${transition} has unsupported media visibility`);

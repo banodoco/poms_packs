@@ -285,6 +285,12 @@ const appDemo = {
   },
   currentTime: () => controller().currentTime(),
   frameReady: (frame: number) => readiness(frame).ready,
+  readinessDetails: (frame:number) => {
+    const result=readiness(frame),select=(items:MediaOccurrence[])=>items.filter(item=>item.start<=frame&&frame<item.end&&item.visible(frame)).map(({id,start,end,src})=>({id,start,end,src}));
+    const nodes=Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame], ${preview} img[data-media-state], ${preview} [data-media-state="error"]`)).map(node=>({tag:node.tagName,src:node.dataset.previewMediaSrc??(node instanceof HTMLImageElement?node.currentSrc||node.src:undefined),presented:node.dataset.previewPresentedFrame,decoded:node.dataset.previewDecodedFrame,state:node.dataset.mediaState,clipId:node.dataset.clipId,visible:visibleElement(node.parentElement??node),ancestors:(()=>{const values=[];for(let p:HTMLElement|null=node.parentElement;p;p=p.parentElement){const style=getComputedStyle(p);values.push({tag:p.tagName,opacity:style.opacity,display:style.display,visibility:style.visibility});}return values;})()}));
+    const cover=document.querySelector<HTMLElement>(`${preview} [data-testid="preview-first-frame-cover"]`);
+    return {frame,ready:result.ready,observed:result.observed,expectedVideos:select(videoClips),expectedImages:select(imageClips),nodes,coverOpacity:cover?getComputedStyle(cover).opacity:null};
+  },
   preloadFrames: () => [...new Set(videoClips.map(clip => clip.start))].sort((a,b)=>a-b),
   checkPresented,
   focus: (value: DemoFocus) => controller().focus(value),
