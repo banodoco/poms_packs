@@ -161,3 +161,17 @@ test('modern animation pins preserve the film step where late keyframes and tran
   }
  } finally {await browser.close()}
 });
+
+test('modern animation pins keep paused CSS and positioned rate-zero Web Animations frozen', async () => {
+ const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER||'chrome',headless:true});
+ try {
+  const page=await browser.newPage();
+  await page.setContent(`<style>@keyframes fade {from {opacity:0} to {opacity:1}} .paused {animation:fade 300ms linear both paused}</style><div class="paused"></div><div class="zero"></div>`);
+  await page.evaluate(()=>{const a=document.querySelector('.zero').animate([{opacity:0},{opacity:1}],{duration:300,fill:'both'});a.playbackRate=0;a.currentTime=120;});
+  for(const time of [2000,2042,2300]){
+   await pinAnimations(page,time,{preserveEpoch:true});
+   const values=await page.evaluate(()=>[...document.querySelectorAll('.paused,.zero')].map(element=>Number(getComputedStyle(element).opacity)));
+   assert.ok(Math.abs(values[0])<0.001 && Math.abs(values[1]-.4)<0.001,`at ${time}: ${values}`);
+  }
+ } finally {await browser.close()}
+});

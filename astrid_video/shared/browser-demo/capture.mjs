@@ -142,8 +142,12 @@ export async function pinAnimations(page, time, {preserveEpoch=false}={}) {
   // starts at this film step; subsequent pins advance from that step.
   const epochs = preserveEpoch ? (window.__astridAnimationEpochs ??= new WeakMap()) : null;
   for (const animation of document.getAnimations()) {
-   if (epochs && !epochs.has(animation)) epochs.set(animation,time);
-   animation.pause(); animation.currentTime = epochs ? time-epochs.get(animation) : time;
+   if (epochs && !epochs.has(animation)) epochs.set(animation,{
+    time, initial: animation.playState === 'paused' || animation.playbackRate === 0 ? (animation.currentTime ?? 0) : 0,
+    frozen: animation.playState === 'paused' || animation.playbackRate === 0, rate: animation.playbackRate,
+   });
+   const epoch = epochs?.get(animation);
+   animation.pause(); animation.currentTime = epoch ? epoch.initial + (epoch.frozen ? 0 : (time-epoch.time)*epoch.rate) : time;
   }
  },()=>({time,preserveEpoch}));
 }
