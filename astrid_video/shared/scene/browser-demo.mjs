@@ -331,7 +331,14 @@ export function browserTimelinePatch(model,frame,workspace){
  return operations.length?{id:next.id,patch:{version:0,operations}}:null;
 }
 
+/** Legacy scripts have their own envelope: modern cues must never be silently
+ * ignored just because views and beats are also present. */
+export function assertLegacyBrowserDemoInput(project){
+ for(const key of ['duration','poses','accents','chat','timeline','playback'])check(!own(project,key),`Legacy demo cannot contain modern cue ${key}`);
+}
+
 export function compileLegacyBrowserDemo(project,registry,{playerClock=false}={}){
+ assertLegacyBrowserDemoInput(project);
  const {fps,canvas,workspace,views,beats,source}=project;
  check(integer(fps,1)&&integer(canvas.width,1)&&integer(canvas.height,1)&&workspace.id,'Invalid canvas/workspace');
  check(source.id&&source.binding&&integer(source.fps,1)&&integer(source.first)&&integer(source.last)&&source.first<=source.last&&finite(source.rate)&&source.rate>=0,'Invalid source clock');
@@ -412,7 +419,7 @@ export async function captureBrowserDemo(project,host,{onFrame=()=>{}}={}){
   if(identity===null)identity=key;check(identity===key,'Workspace or player remounted at '+frame);
   const nextBox=plan.view.focus==='none'?null:observed.anchors[plan.view.focus];
   check(plan.view.focus==='none'||nextBox,'Missing focus anchor '+plan.view.focus);
-  const focus=browserFocus(plan,previousBox,nextBox),camera=browserCamera(focus,snapshot.width,snapshot.height);
+  const focus=project.kind==='modern'?(nextBox?{box:nextBox,opacity:1}:null):browserFocus(plan,previousBox,nextBox),camera=browserCamera(focus,snapshot.width,snapshot.height);
   await host.capture({plan,snapshot,focus,camera});
   lastBox=nextBox;lastFocus=plan.view.focus;const record={frame,beat:plan.beat.id,sourceFrame:observed.sourceFrame,snapshot,focus,camera};records.push(record);await onFrame(record);
  }

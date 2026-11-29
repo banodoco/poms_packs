@@ -453,7 +453,9 @@ try{
    if(project.kind==='modern')frameAudit.push({frame,sourceFrame:observed.sourceFrame,media:observed.media,delivery:observed.delivery});
    const key=JSON.stringify([observed.workspace,observed.player]);if(identity===null)identity=key;else if(identity!==key)throw Error('Native player remounted');
    if(plan.local!==Math.floor(beat.frames/2))continue;
-   await host.capture({plan,focus:null});
+   const focusBox=project.kind==='modern'&&plan.view.focus!=='none'?observed.anchors[plan.view.focus]:null;
+   if(project.kind==='modern'&&plan.view.focus!=='none'&&!focusBox)throw Error(`Missing focus anchor ${plan.view.focus}`);
+   await host.capture({plan,focus:focusBox?{box:focusBox,opacity:1}:null});
    observations.push({beat:beat.id,frame:plan.frame,sourceFrame:plan.sourceFrame,anchors:observed.anchors});
    await writeFile(join(out,'smoke-progress.json'),JSON.stringify({demoId,identity,observations},null,2));
   }

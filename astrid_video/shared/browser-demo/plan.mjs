@@ -2,7 +2,7 @@ import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
-import {compileModernBrowserDemo} from '../scene/browser-demo.mjs';
+import {assertLegacyBrowserDemoInput,compileModernBrowserDemo} from '../scene/browser-demo.mjs';
 
 export const packRoot=fileURLToPath(new URL('../../../',import.meta.url));
 
@@ -16,6 +16,7 @@ export async function loadDemo(directory,id) {
  const {default:definition}=await import(pathToFileURL(filename).href);
  if (definition.id!==id) throw Error(`Expected demo definition ID ${id}, found ${definition.id}`);
  if ('source' in definition) {
+  assertLegacyBrowserDemoInput(definition);
   const source=definition.workspace.seed.registry?.assets[definition.source.id];
   if (!source?.file) throw Error(`Demo ${id} needs a file-backed asset with ID ${definition.source.id}`);
   if (definition.source.fps!==definition.workspace.seed.config.output?.fps) {

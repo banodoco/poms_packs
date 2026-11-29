@@ -285,3 +285,31 @@ test('modern compiled project preserves publication basenames',()=>{
  assert.equal(named.id,'modern');assert.equal(named.outputFile,'custom-film.mp4');
  assert.throws(()=>compileModernBrowserDemo({...modern,outputFile:'../bad.mp4'},poseRegistry),/Invalid App demo/);
 });
+
+test('modern capture applies spotlight only during its authored interval',async()=>{
+ const input=structuredClone(modern);input.duration=5;input.fps=10;delete input.timeline;delete input.chat;delete input.playback;
+ input.poses=[{at:0,name:'start',layout:'dock',panel:'inspector',lanes:[]},{at:2,name:'next',layout:'compact',panel:'inspector',lanes:[],transition:{duration:1}}];
+ input.accents=[{at:1.2,duration:.2,target:'panel',effect:'spotlight'}];
+ const p=compileModernBrowserDemo(input,poseRegistry),h=host();await captureBrowserDemo(p,h);
+ assert.equal(h.captured[11].focus,null);assert.deepEqual(h.captured[12].focus,{box:other,opacity:1});
+ assert.deepEqual(h.captured[13].focus,{box:other,opacity:1});
+ for(let frame=14;frame<20;frame++)assert.equal(h.captured[frame].focus,null,`frame ${frame}`);
+});
+
+test('legacy director refuses every modern-only cue rather than dropping it',()=>{
+ for(const [key,value] of [['duration',1],['poses',[]],['accents',[{at:0,target:'missing',effect:'spotlight',duration:1}]],['chat',{}],['timeline',{}],['playback',[{at:0,action:'seek',to:999}]]]){
+  const mixed={...project,[key]:value};
+  assert.throws(()=>compileLegacyBrowserDemo(mixed,registry),/Legacy demo cannot contain modern cue/);
+  assert.throws(()=>compileBrowserDemo(mixed,registry));
+ }
+});
+
+test('legacy launcher rejects mixed modern cues before capture',async()=>{
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises');const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+ const {loadDemo}=await import('../browser-demo/plan.mjs');const directory=await mkdtemp(join(tmpdir(),'astrid-mixed-demo-'));
+ try{
+  const input={...project,id:'mixed',workspace:{id:'w',seed:{config:{output:{fps:30}},registry:{assets:{clip:{file:'fixture.mp4'}}}}},playback:[{at:0,action:'seek',to:999}]};
+  await writeFile(join(directory,'definition.ts'),`export default ${JSON.stringify(input)};`);
+  await assert.rejects(loadDemo(directory,'mixed'),/Legacy demo cannot contain modern cue playback/);
+ }finally{await rm(directory,{recursive:true,force:true});}
+});
