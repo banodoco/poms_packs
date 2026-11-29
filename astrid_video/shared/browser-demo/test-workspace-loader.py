@@ -76,6 +76,10 @@ with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  for item in inline['workspace']['seed']['registry']['assets'].values():item['file']='/astrid/light-study/passing-shapes.mp4';item.pop('media_id',None)
  (fixtures/'bad-alias').mkdir();(fixtures/'bad-alias/definition.ts').write_text('export default '+json.dumps(inline)+';\n')
  result=call('bad-alias','inspect','--demo','bad-alias');assert result.returncode and 'unsupported element_ref' in result.stdout,result.stdout
+ invalid=copy.deepcopy(inline);invalid['id']='invalid-audio-revision';invalid['workspace']['seed']['config']['clips'][0].pop('element_ref');invalid['workspace']['seed']['config']['tracks'].append({'id':'A1','kind':'audio','label':'Audio'});invalid['workspace']['seed']['config']['clips'].append({'id':'audio','track':'A1','clipType':'media','at':0,'hold':1,'asset':'a0'});invalid['timeline']={'revisions':[{'at':0,'duration':.25,'clips':[{'id':'audio','label':'silently dropped'}]}]}
+ (fixtures/'invalid-audio-revision').mkdir();(fixtures/'invalid-audio-revision/definition.ts').write_text('export default '+json.dumps(invalid)+';\n')
+ result=call('invalid-audio-revision','smoke','--demo','invalid-audio-revision');assert result.returncode and 'label' in result.stdout,result.stdout
+ assert not (root/'invalid-audio-revision/smoke/smoke-receipt.json').exists()
  result=call('boundary','full','--timeline',root/'valid.astrid','--start','.8','--seconds','.4');assert result.returncode==0,result.stdout
  full=json.loads((root/'boundary/full/receipt.json').read_text());records=full['records'];assert records[0]['sourceFrame']<24<=records[-1]['sourceFrame']
  first=Image.open(root/'boundary/full/frames/00000.png').convert('RGB').getpixel((400,250));last=Image.open(root/'boundary/full/frames'/f'{len(records)-1:05}.png').convert('RGB').getpixel((400,250))
