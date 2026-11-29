@@ -38,6 +38,10 @@ def render_project(root,manifest):
    compiled=read(cached/'full/compiled-project.json')
    if (compiled['canvas']['width'],compiled['canvas']['height'],compiled['fps'],compiled['totalFrames'])!=(w,h,fps,n):raise ValueError(f'App demo {id} dimensions, fps or duration differ from project')
    if row.get('entry'):raise ValueError('App demo does not support generated entry boundaries')
+   if row.get('publishAsset'):
+    track=read(cached/'full/anchors.json')
+    if (track.get('width'),track.get('height'),track.get('fps'))!=(w,h,fps) or len(track.get('frames',[]))!=compiled['totalFrames']:raise ValueError('Incomplete or mismatched App demo anchor track')
+    track['frameCount']=compiled['totalFrames']
    dest.parent.mkdir(parents=True,exist_ok=True)
    fd,tmpname=tempfile.mkstemp(prefix='.'+dest.stem+'-',suffix='.mp4',dir=dest.parent);os.close(fd);tmp=Path(tmpname)
    try:
@@ -47,7 +51,7 @@ def render_project(root,manifest):
    finally:tmp.unlink(missing_ok=True)
    if row.get('publishAsset'):
     shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
-    capture_tracks[row['publishAsset']]=read(cached/'full/anchors.json')
+    capture_tracks[row['publishAsset']]=track
    if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
    print('APP DEMO',id,'reused' if reused else 'captured',flush=True)
    return id
