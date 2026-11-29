@@ -9,10 +9,20 @@ description: Make recognisably Astrid creative explainers, product demonstration
 
 Start with the [one-page visual grammar](references/visual-grammar.png) and [mink character sheet](references/mink-character-guide.jpg). Use the owner's supplied art and actual creative evidence. Follow [visual language](references/visual-language.md) and [motion language](references/motion-language.md) and [living pixels](references/living-pixels.md) for every composition. The creator owns taste, narrative and feedback; the agent handles implementation through Astrid.
 
+## Making a new video, end to end
+
+1. **Story.** Shape the idea as a five-beat trick (Pledge, Stakes, Turn, Method, Prestige) and check it with show-don't-tell. See [explaining with Astrid](skills/explaining-with-astrid/SKILL.md).
+2. **Plan.** Make a shot map, scratch narration with locked beats, and word onsets. See [directing Astrid videos](skills/directing-astrid-videos/SKILL.md).
+3. **Beats.** Compose each beat with existing compositions and sequences (skills below). For the Stakes beat use the overwhelm primitives; for agent work use Agent at Work; for the real app use App Demo.
+4. **Mink.** Mink performs only where he serves the story. Pick poses from the [pose catalog](../review/mink-performer/CATALOG.md); use UI character transitions for entering panels.
+5. **Build.** Assemble an offline project following [offline video projects](references/offline-projects.md): layout, the render runner and camera hooks, audits, pins and receipts.
+6. **Review.** Use [reviewing Astrid videos](skills/reviewing-astrid-videos/SKILL.md) and [reviewing mascot continuity](skills/reviewing-mascot-continuity/SKILL.md). Iterate one creator note at a time and record each revision.
+
 ## Choose the next workflow
 
 Use a skill waterfall: decide the creative job first, then choose a composition, then a specific performance or authoring task. Load only the relevant lower-level skill and its linked reference. Prefer existing parameterized effects; use a new asset or implementation only when needed. All skills inherit the visual identity and the native evidence rules above.
 
+- Structuring an explainer or scoring a script: [Explaining with Astrid](skills/explaining-with-astrid/SKILL.md).
 - Directing a video or revising a sequence: [Directing Astrid videos](skills/directing-astrid-videos/SKILL.md).
 - Authoring timed destinations with existing layouts, behaviours and accents: [Choreographing Astrid compositions](skills/choreographing-astrid-compositions/SKILL.md).
 - Linking related beats through camera and performer continuity: [Choreographing continuous sequences](skills/choreographing-continuous-sequences/SKILL.md).

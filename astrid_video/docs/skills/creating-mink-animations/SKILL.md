@@ -9,7 +9,7 @@ Use the [canonical character sheet](../../references/mink-character-guide.jpg), 
 
 ## Reuse first: the pose catalog
 
-Every reusable pose, gesture and pictogram lives in the [Mink pose catalog](../../review/mink-performer/CATALOG.md) ([visual index](../../review/mink-performer/catalog.png), source `review/mink-performer/catalog.json`), with its status, meaning, when to use and avoid it, landmarks, provenance and the videos that used it. The philosophy:
+Every reusable pose, gesture and pictogram lives in the [Mink pose catalog](../../../review/mink-performer/CATALOG.md) ([visual index](../../../review/mink-performer/catalog.png), source `review/mink-performer/catalog.json`), with its status, meaning, when to use and avoid it, landmarks, provenance and the videos that used it. The philosophy:
 
 - **Reuse, then adapt, then generate.** Pick by *meaning* (startled, overwhelmed, thinking, presenting, travelling) rather than by file. Adapting means timing, facing, a procedural hop or shake, or a pictogram accent. Generate only when the body language you need does not exist.
 - **Emotion lives in the body.** At delivery size the eye is a few pixels. Express feeling through posture, paws, ears and tail, and add pictograms (alert, sweat, thought trail) only as punctuation. Never add white sclera, pupils or brows; the eye stays a small black cluster.

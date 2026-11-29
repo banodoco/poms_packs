@@ -5,7 +5,7 @@ description: Plan, pace and assemble an Astrid video around a concrete creative 
 
 # Directing Astrid videos
 
-Read the [visual grammar](../../references/visual-grammar.png) and [composition recipes](../../references/composition-recipes.md). Use the presenter's natural voice; a good technical explanation is not a product trailer.
+Start from the five-beat structure in [explaining with Astrid](../explaining-with-astrid/SKILL.md); build and reproduce the project as in [offline video projects](../../references/offline-projects.md). Read the [visual grammar](../../references/visual-grammar.png) and [composition recipes](../../references/composition-recipes.md). Use the presenter's natural voice; a good technical explanation is not a product trailer.
 
 1. Identify the thing the audience should understand or feel. Choose an opening that shows the thing, not a long logo or capabilities list. For a demo with a reveal, establish the promise and the creator/agent division of labour; demonstrate why the task is difficult; show real intermediate progress; then deliver a result. Do not spoil the strongest payoff in the montage.
 2. Make a short shot map with spoken beats, visual evidence, intended composition, motion and sound. Choose a clean static composition first. The [visual language](../../references/visual-language.md) governs the graphic world; the [motion language](../../references/motion-language.md) governs changes. Let the content decide when no effect is appropriate.

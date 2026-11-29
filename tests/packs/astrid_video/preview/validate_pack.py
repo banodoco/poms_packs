@@ -6,7 +6,7 @@ import jsonschema
 
 root=Path(__file__).resolve().parents[1]/'astrid_video'
 pack=yaml.safe_load((root/'pack.yaml').read_text())
-assert pack['schema_version']==3 and pack['id']==root.name and pack['version']=='0.24.0'
+assert pack['schema_version']==3 and pack['id']==root.name and pack['version']=='0.25.0'
 assert pack['documentation']['kind']=='skill' and (root/pack['documentation']['path']).is_file()
 resources={r['path'] for r in pack.get('resources',[])}
 for d in pack['rendering'].values():
@@ -44,7 +44,7 @@ for name,d in pack['rendering'].items():
    candidates=[(src.parent/spec).resolve(),(src.parent/(spec+'.ts')).resolve(),(src.parent/(spec+'.tsx')).resolve()]
    assert any(c.is_relative_to(root.resolve()) and c.is_file() and str(c.relative_to(root.resolve())) in resources for c in candidates),(r,spec)
 declared_skills={r['path'] for r in pack['resources'] if r['kind']=='skill'}
-assert len(declared_skills)==12
+assert len(declared_skills)==13
 routed=set('docs/'+m for m in re.findall(r'\]\((skills/[^)]+/SKILL\.md)\)',(root/pack['documentation']['path']).read_text()))
 assert routed==declared_skills,(routed^declared_skills)
 for r in pack['resources']:
@@ -53,4 +53,4 @@ for r in pack['resources']:
 for d in pack['rendering'].values():
  e=yaml.safe_load((root/d['path']).read_text());assert e['defaults']['theme']=='day';assert 'background' not in e['defaults']
  jsonschema.validate({**e['defaults'],'theme':'night'},e['schema'])
-print('PASS: 10 effect descriptors, 12 routed and declared supporting skills, defaults, theme settings, example parameters, resource paths and import closure.')
+print('PASS: 10 effect descriptors, 13 routed and declared supporting skills, defaults, theme settings, example parameters, resource paths and import closure.')
