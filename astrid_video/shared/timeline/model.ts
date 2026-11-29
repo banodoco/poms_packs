@@ -1,7 +1,7 @@
-import {mix as lerp,interpolateBounds} from '../scene/primitives';
-import {Tissue,swarm,ease,clamp01,type Bounds,type Cell} from '../organism';
-import {resolveStyle,type ColorSettings} from '../style';
-import type {MediaSettings} from '../media';
+import {mix as lerp,interpolateBounds} from '../scene/primitives.ts';
+import {Tissue,swarm,ease,clamp01,type Bounds,type Cell} from '../organism.ts';
+import {resolveStyle,type ColorSettings} from '../style.ts';
+import type {MediaSettings} from '../media.ts';
 export type Track={id:string;label:string;kind?:'picture'|'graphics'|'audio'|'other';color?:string};
 export type TimelineItem={id:string;track:string;at:number;duration:number;label:string;kind:'image'|'video'|'label';asset?:string;sourceStart?:number;arrival?:number;initiallyDocked?:boolean;entryRect?:Bounds;color?:string};
 export type Revision={at:number;duration:number;clips:{id:string;at?:number;duration?:number;asset?:string;label?:string}[]};

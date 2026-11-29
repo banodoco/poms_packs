@@ -1,10 +1,10 @@
 import {useId,type ReactElement,type CSSProperties} from 'react';
 import {AbsoluteFill,Freeze,Img,OffthreadVideo,Sequence,staticFile,useCurrentFrame,useVideoConfig} from 'remotion';
-import {FONTS} from '../style';
-import {mediaFor,boundedVideoFrame,type MediaSettings,type ResolvedMedia} from '../media';
-import {type Cell,type Tone} from '../organism';
-import {livingPlan,livingSchedule,type Layer,type LivingPlan} from './living-motion';
-import {type Card,type Settings} from './motion';
+import {FONTS} from '../style.ts';
+import {mediaFor,boundedVideoFrame,type MediaSettings,type ResolvedMedia} from '../media.ts';
+import {type Cell,type Tone} from '../organism.ts';
+import {livingPlan,livingSchedule,type Layer,type LivingPlan} from './living-motion.ts';
+import {type Card,type Settings} from './motion.ts';
 export type LivingParams=Settings&MediaSettings&{cards?:Card[]};
 const resolve=(s:string)=>/^(https?:|blob:|data:|\/)/.test(s)?s:staticFile(s);
 const colors=(palette:LivingPlan['palette']):Record<Tone,string>=>({body:palette.accent,shadow:palette.accentText,light:'#FFBE79'});

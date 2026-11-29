@@ -1,6 +1,6 @@
 /** Frame-pure vector geometry for the Astrid Video explainer vocabulary. */
-import {FONTS, resolveStyle, type ColorSettings} from './style';
-export type {ColorSettings} from './style';
+import {FONTS, resolveStyle, type ColorSettings} from './style.ts';
+export type {ColorSettings} from './style.ts';
 export type ChapterSettings=ColorSettings&{series?:string;chapter?:string;titleLines?:string[];subtitle?:string;entranceSeconds?:number;seed?:number};
 export type NetworkSettings=ColorSettings&{heading?:string;nodes?:string[];output?:string;buildSeconds?:number;showGrid?:boolean};
 export type Shape={tag:'rect'|'path'|'line'|'text'|'circle';attrs:Record<string,string|number>;text?:string};

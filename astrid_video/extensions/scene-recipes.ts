@@ -1,4 +1,4 @@
-import type {Graph,Node,Link} from '../shared/scene/graph';
+import type {Graph,Node,Link} from '../shared/scene/graph.ts';
 /** Parametric nested reply, not precomposed images. All positions relative to
  * their actual parent. Capability count and copy are supplied by the author. */
 export type ReplyGraph={width:number;height:number;fps:number;frames:number;question:string;identity:string;icon:string;model:string;answer:string;capabilities:{label:string;description:string;symbol:string}[];headerAt:number;modelAt:number;detailsAt:number;answerAt:number;loopStep?:number};

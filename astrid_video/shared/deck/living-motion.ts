@@ -1,7 +1,7 @@
 /** Frame-pure layout, scheduling and choreographic connection of organism and load. */
-import {clamp,spans,revealFrames,crawlAtProgress,directionFor,type Card,type Settings,type Span,type Direction,type Reveal} from './motion';
-import {Tissue,swarm,tendril,nest,frontier,ease,hash,type Bounds,type Cell} from '../organism';
-import {resolveStyle} from '../style';
+import {clamp,spans,revealFrames,crawlAtProgress,directionFor,type Card,type Settings,type Span,type Direction,type Reveal} from './motion.ts';
+import {Tissue,swarm,tendril,nest,frontier,ease,hash,type Bounds,type Cell} from '../organism.ts';
+import {resolveStyle} from '../style.ts';
 export type LivingSpan=Span&{arrival:number;tail:number};
 export type Layer={index:number;box:Bounds;target:Bounds;sourceFrame:number;reveal:Reveal;front:Cell[];effort:number;departing:boolean};
 export type LivingPlan={layers:Layer[];back:Cell[];palette:ReturnType<typeof resolveStyle>;tile:number};

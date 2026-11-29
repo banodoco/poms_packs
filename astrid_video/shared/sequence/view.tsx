@@ -1,9 +1,9 @@
 import {Fragment,useMemo,type ReactElement} from 'react';
 import {AbsoluteFill,Freeze,Img,OffthreadVideo,staticFile,useCurrentFrame,useVideoConfig} from 'remotion';
-import {compileSequence,sequenceFrame,type Sequence,type Rect} from './model';
-import {MinkSprite} from '../mink/view';
-import {mediaFor,validateVideoRange} from '../media';
-import {FONTS} from '../style';
+import {compileSequence,sequenceFrame,type Sequence,type Rect} from './model.ts';
+import {MinkSprite} from '../mink/view.tsx';
+import {mediaFor,validateVideoRange} from '../media.ts';
+import {FONTS} from '../style.ts';
 const pos=(b:Rect)=>({position:'absolute' as const,left:b.x,top:b.y,width:b.width,height:b.height});
 export function ContinuousSequence({clip,params,fps}:{clip:{hold?:number};params:unknown;fps:number}):ReactElement{
  const p=params as Sequence,v=useVideoConfig(),frame=useCurrentFrame(),total=Math.max(1,Math.round((clip.hold??v.durationInFrames/fps)*fps));

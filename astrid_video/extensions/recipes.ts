@@ -1,4 +1,4 @@
-import type {Composition,Item,Motion} from '../shared/composition/types';
+import type {Composition,Item,Motion} from '../shared/composition/types.ts';
 /** Convenience authors, not alternate renderers. Each returns the canonical contract. */
 export function shuffleRecipe(items:Record<string,Item>,order:string[],holdSeconds=1.2,defaults:Motion={}):Composition{
  return {version:1,items,defaults:{behaviour:'carry',edgeReveal:false,...defaults},poses:order.map((id,i)=>({at:i*holdSeconds,layout:'hero',items:[id]}))};

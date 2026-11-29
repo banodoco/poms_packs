@@ -1,11 +1,11 @@
 import {useMemo,type ReactElement,type CSSProperties} from 'react';
 import {AbsoluteFill,useCurrentFrame,useVideoConfig} from 'remotion';
-import {compileActivity,activityFrame,type ActivitySettings} from './model';
-import {TimelineView,Media} from '../timeline/view';
-import {MinkSprite} from '../mink/view';
-import {FONTS} from '../style';
-import {mediaFor,validateVideoRange} from '../media';
-import type {Bounds} from '../organism';
+import {compileActivity,activityFrame,type ActivitySettings} from './model.ts';
+import {TimelineView,Media} from '../timeline/view.tsx';
+import {MinkSprite} from '../mink/view.tsx';
+import {FONTS} from '../style.ts';
+import {mediaFor,validateVideoRange} from '../media.ts';
+import type {Bounds} from '../organism.ts';
 const pos=(b:Bounds):CSSProperties=>({position:'absolute',left:b.x,top:b.y,width:b.width,height:b.height});
 export function ActivityView({clip,params,fps}:{clip:{hold?:number};params:unknown;fps:number}):ReactElement{
  const v=useVideoConfig(),frame=useCurrentFrame(),p=params as ActivitySettings,total=Math.max(1,Math.round((clip.hold??v.durationInFrames/fps)*fps));const c=useMemo(()=>{const plan=compileActivity(p,v.width,v.height,fps,total);for(const card of plan.cards)if(card.kind==='video')validateVideoRange(mediaFor(p,card.asset!,'video'),card.sourceStart??0,card.sourceEnd!,fps);return plan;},[p,v.width,v.height,fps,total]);const f=activityFrame(c,Math.min(total-1,frame)),s=c.style,k=c.k;const cardCols=c.cards.length===1?1:c.cards.length<=4?2:3,cardRows=Math.max(1,Math.ceil(c.cards.length/cardCols)),cardHeight=Math.max(20*k,Math.min(c.right.width/cardCols*.57,(c.right.height-86*k-(cardRows-1)*12*k)/cardRows-24*k));const maxRows=Math.max(2,Math.floor((c.left.height-158*k)/(50*k)));const log=f.events.slice(-maxRows),term='#202127',termInk='#F6F0E5';const mink=f.mink&&<MinkSprite state={f.mink} width={c.width} height={c.height} settings={p}/>;

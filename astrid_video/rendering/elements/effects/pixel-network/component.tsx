@@ -1,7 +1,7 @@
 import {type ReactElement} from 'react';
 import {useCurrentFrame,useVideoConfig} from 'remotion';
-import {networkGeometry,type NetworkSettings} from '../../../../shared/visuals';
-import {Vector} from '../../../../shared/vector';
+import {networkGeometry,type NetworkSettings} from '../../../../shared/visuals.ts';
+import {Vector} from '../../../../shared/vector.tsx';
 
 type Props={clip:{hold?:number};params:unknown;fps:number};
 export default function PixelNetwork({clip,params,fps}:Props):ReactElement {

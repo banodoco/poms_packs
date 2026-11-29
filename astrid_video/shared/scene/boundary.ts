@@ -1,11 +1,11 @@
 /** Domain adapters supply real frame plans; shared motion owns transfer timing.
  * The renderer paints objects from these plans, never crops a composite frame. */
-import {compileActivity,activityFrame} from '../activity/model';
-import {compileTimeline,timelineFrame} from '../timeline/model';
-import {compile} from '../composition/compile';
-import {framePlan} from '../composition/engine';
-import {snapshot,type SceneSource} from './adapters';
-import {validateHandoff,handoffFrame,type Transfer} from './handoff';
+import {compileActivity,activityFrame} from '../activity/model.ts';
+import {compileTimeline,timelineFrame} from '../timeline/model.ts';
+import {compile} from '../composition/compile.ts';
+import {framePlan} from '../composition/engine.ts';
+import {snapshot,type SceneSource} from './adapters.ts';
+import {validateHandoff,handoffFrame,type Transfer} from './handoff.ts';
 export type Endpoint={source:SceneSource;frames:number;frame:number};
 export type Boundary={width:number;height:number;fps:number;frames:number;from:Endpoint;to:Endpoint;objects:Transfer[];enter:string[]};
 function surface(e:Endpoint,w:number,h:number,fps:number){

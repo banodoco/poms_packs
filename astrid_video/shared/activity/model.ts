@@ -1,9 +1,9 @@
-import {mix} from '../scene/primitives';
-import {ease,clamp01,type Bounds} from '../organism';
-import {compileTimeline,timelineFrame,type Settings} from '../timeline/model';
-import {compileMink,minkFrame,type PerformerSettings} from '../mink/model';
-import {resolveStyle,type ColorSettings} from '../style';
-import type {MediaSettings} from '../media';
+import {mix} from '../scene/primitives.ts';
+import {ease,clamp01,type Bounds} from '../organism.ts';
+import {compileTimeline,timelineFrame,type Settings} from '../timeline/model.ts';
+import {compileMink,minkFrame,type PerformerSettings} from '../mink/model.ts';
+import {resolveStyle,type ColorSettings} from '../style.ts';
+import type {MediaSettings} from '../media.ts';
 export type Event={id:string;at:number;duration:number;text:string;detail?:string;status?:'done'|'failed'|'waiting';reveals?:string[]};
 export type Card={id:string;kind:'image'|'video'|'text';label:string;asset?:string;text?:string;sourceStart?:number;sourceEnd?:number};
 export type ActivitySettings=ColorSettings&MediaSettings&{title?:string;request:string;events:Event[];output:{kind:'cards';cards:Card[];title?:string}|{kind:'timeline';timeline:Settings;assembleAt:number;expandAt:number;expandSeconds?:number};mink?:PerformerSettings;panelRatio?:number;typeRate?:number;};
