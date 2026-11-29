@@ -3,6 +3,7 @@ import {writeFile,mkdir,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
+import {assertDisplayedAction} from './action-status.mjs';
 import {checkoutCommit,packRoot,loadDemo,createRegistry,assertAppContract} from './plan.mjs';
 import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,PLAYER_CLOCK_ORIGIN} from '../scene/browser-demo.mjs';
 // Installed before document scripts. The sandbox owns its clock independently of the
@@ -427,8 +428,7 @@ const host={
     const labels=await chat.locator('[data-conversation-presentation="shared-v1"] button[aria-label="[1 action]"]').allTextContents();
     if(labels.length!==items.length)throw Error(`Conversation action count mismatch at output ${plan.frame}`);
     for(let index=0;index<items.length;index++){
-     const item=items[index],text=labels[index],state=/\b1 failed\b/.test(text)?'failed':/\b1 running\b/.test(text)?'in_progress':/Actions finished/.test(text)?'finished':null;
-     if(!state)throw Error(`Unrecognized displayed action state at output ${plan.frame}: ${text}`);
+     const item=items[index],text=labels[index],state=assertDisplayedAction(item,text,plan.frame);
      if(actionStates.get(item.key)!==state){actionStates.set(item.key,state);actionAudit.push({id:item.key,frame:plan.frame,state,display:text.trim()});}
     }
    }
