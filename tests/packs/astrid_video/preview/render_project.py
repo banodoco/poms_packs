@@ -71,9 +71,10 @@ def render_project(root,manifest):
   if row.get('recipe')=='agent-reply':
    s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
-  if engine=='continuous-sequence':
-   if 'anchors' in s:raise ValueError('Sequence anchor tracks must come from an App demo capture')
-   if 'mediaSources' in s:raise ValueError('Sequence media sources must come from an App demo capture')
+  if engine=='continuous-sequence' and 'anchors' in s:raise ValueError('Sequence anchor tracks must come from an App demo capture')
+  if engine=='continuous-sequence' and 'mediaSources' in s:raise ValueError('Sequence media sources must come from an App demo capture')
+  if engine=='continuous-sequence' and 'graph' in s and any(claim['scene']==id for claim in m.get('proofClaims',[])):raise ValueError('Graph renderer cannot prove an App demo capture')
+  if engine=='continuous-sequence' and 'graph' not in s:
    dependencies=set(row.get('dependsOn',[]));pending_deps=list(dependencies)
    while pending_deps:
     dep=pending_deps.pop()
@@ -89,16 +90,26 @@ def render_project(root,manifest):
    sources={asset:capture_sources[asset] for asset in requested & allowed}
    if sources:s['mediaSources']=sources
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
-  if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)
+  is_sequence=engine=='continuous-sequence' and 'graph' not in s
+  if 'graph' in s:
+   run('python',P/'render_scene.py',path,dest,assets)
+   assert count(dest)==n,(id,count(dest),n)
+  elif is_sequence:
+   dest.parent.mkdir(parents=True,exist_ok=True)
+   fd,receipt_name=tempfile.mkstemp(prefix='.'+dest.stem+'-media-',suffix='.json',dir=dest.parent);os.close(fd);media_receipt=Path(receipt_name);media_receipt.unlink()
+   try:
+    run('python',P/'render_sequence.py',path,dest,assets,w,h,fps,media_receipt)
+    assert count(dest)==n,(id,count(dest),n)
+    inputs=read(media_receipt)
+    for asset,info in s.get('mediaSources',{}).items():
+     if asset in inputs and (inputs[asset]['path']!=info['path'] or inputs[asset]['sha256']!=info['sha256'] or inputs[asset]['kind']!='app-demo-intermediate'):raise ValueError(f'Sequence {id} consumed the wrong App demo source: {asset}')
+    scene_inputs[id]=inputs
+    os.replace(media_receipt,dest.with_suffix('.media.json'))
+   finally:media_receipt.unlink(missing_ok=True)
   else:
-   renderer={'living-composition':'render_composition.py','continuous-sequence':'render_sequence.py','agent-at-work':'render_activity.py','timeline-assembly':'render_timeline.py'}[engine]
-   run('python',P/renderer,path,dest,*([assets,w,h,fps] if engine=='continuous-sequence' else [w,h,fps,assets]))
-  assert count(dest)==n,(id,count(dest),n)
-  if engine=='continuous-sequence':
-   inputs=read(dest.with_suffix('.media.json'))
-   for asset,info in s.get('mediaSources',{}).items():
-    if asset in inputs and (inputs[asset]['path']!=info['path'] or inputs[asset]['sha256']!=info['sha256'] or inputs[asset]['kind']!='app-demo-intermediate'):raise ValueError(f'Sequence {id} consumed the wrong App demo source: {asset}')
-   scene_inputs[id]=inputs
+   renderer={'living-composition':'render_composition.py','agent-at-work':'render_activity.py','timeline-assembly':'render_timeline.py'}[engine]
+   run('python',P/renderer,path,dest,w,h,fps,assets)
+   assert count(dest)==n,(id,count(dest),n)
   if row.get('entry'):
    e=row['entry'];k=e['frames'];src=e['from'];assert 1<k<n
    b=dict(width=w,height=h,fps=fps,frames=k,**{'from':endpoint(src,length(src)-1),'to':endpoint(id,k-1)},objects=e['objects'],enter=e['enter']);write(resolved/(id+'-boundary.json'),b)

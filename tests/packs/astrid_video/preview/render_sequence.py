@@ -42,5 +42,6 @@ for line in p.stdout:
  if not drawn:mink(im,actor)
  enc.stdin.write(im.tobytes())
 enc.stdin.close();assert p.wait()==0 and enc.wait()==0
-(out.with_suffix('.media.json')).write_text(json.dumps(media.verify(),indent=2)+'\n')
+media_receipt=Path(sys.argv[7]) if len(sys.argv)>7 else out.with_suffix('.media.json')
+media_receipt.write_text(json.dumps(media.verify(),indent=2)+'\n')
 print(out,meta['frames'],'frames')

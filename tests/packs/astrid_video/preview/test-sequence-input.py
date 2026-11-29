@@ -58,4 +58,34 @@ with tempfile.TemporaryDirectory() as temp:
  except ValueError as error: assert 'Proof claim needs' in str(error)
  else: raise AssertionError('invalid proof claim accepted')
  assert (root/'final.mp4').read_bytes()==b'prior film' and (root/'render-receipt.json').read_text()=='prior receipt'
+# A graph dispatch never uses sequence media evidence, fresh or stale.
+old_run,old_count,old_encode,old_receipt=runner.run,runner.count,runner.encode_project,runner.write_receipt
+try:
+ runner.run=lambda *args:Path(args[3]).write_bytes(b'scene')
+ runner.count=lambda path:24
+ runner.encode_project=lambda listing,audio,final,*args:Path(final).write_bytes(b'final')
+ runner.write_receipt=lambda path,data:Path(path).write_text(json.dumps(data))
+ for stale in (False,True):
+  with tempfile.TemporaryDirectory() as temp:
+   root=Path(temp);(root/'output').mkdir();(root/'audio').write_bytes(b'audio')
+   sidecar=root/'output/scene.media.json'
+   if stale:sidecar.write_text('{"old":{"sha256":"stale"}}')
+   (root/'scene.json').write_text(json.dumps({'duration':1,'graph':{'kind':'ordinary'}}))
+   row={'id':'scene','engine':'continuous-sequence','spec':'scene.json','output':'output/scene.mp4','startFrame':0,'endFrame':24}
+   (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[row],'cut':['scene'],'audio':'audio','final':'output/final.mp4'}))
+   render_project(root,root/'manifest.json')
+   assert 'mediaInputs' not in json.loads((root/'render-receipt.json').read_text())
+   assert sidecar.exists()==stale
+   if stale:assert sidecar.read_text()=='{"old":{"sha256":"stale"}}'
+ # Sequence failure to write its unique receipt cannot reuse an old sidecar.
+ with tempfile.TemporaryDirectory() as temp:
+  root=Path(temp);(root/'output').mkdir();sidecar=root/'output/scene.media.json';sidecar.write_text('{"old":{"sha256":"stale"}}')
+  (root/'scene.json').write_text(json.dumps({'duration':1,'params':params}))
+  row={'id':'scene','engine':'continuous-sequence','spec':'scene.json','output':'output/scene.mp4','startFrame':0,'endFrame':24}
+  (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[row],'cut':['scene'],'audio':'unused','final':'unused'}))
+  try:render_project(root,root/'manifest.json')
+  except FileNotFoundError:pass
+  else:raise AssertionError('stale sequence media receipt accepted')
+  assert sidecar.read_text()=='{"old":{"sha256":"stale"}}'
+finally:runner.run,runner.count,runner.encode_project,runner.write_receipt=old_run,old_count,old_encode,old_receipt
 print('PASS: public schema, capture provenance and invalid proof claim refusal')
