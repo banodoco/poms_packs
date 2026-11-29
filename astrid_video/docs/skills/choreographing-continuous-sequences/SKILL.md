@@ -14,3 +14,5 @@ A continuous sequence is an optional island in the normal Astrid timeline. Do no
 5. Review an audiovisual low-fidelity sequence against the narration before changing the renderer. Give feedback in terms of destinations, pacing, readability and the intended focus. Preserve approved source panels, unchanged timings and the existing narrative. If a capability is absent, add the smallest missing primitive rather than another one-off renderer. Use [reviewing Astrid videos](../reviewing-astrid-videos/SKILL.md).
 
 See [asset-free example](../../references/example-continuous-sequence.json) for an ordinary editorial sequence without a mink. This is a pack-level candidate: native host qualification and managed input projection are still required. Do not treat an offline preview as a saved Astrid timeline or native export.
+
+For an actor passing into a panel or avatar opening, follow [UI character transitions](../ui-character-transitions/SKILL.md); retain the real panel geometry and actor continuity rather than cutting to an unrelated icon.

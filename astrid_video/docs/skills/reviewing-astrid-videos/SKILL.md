@@ -27,3 +27,5 @@ Inspect the resolved storyboard and exact arrival/transition timing before motio
 ## Agent and mascot review
 
 Check that activity represents real events and actual associated outputs, that the terminal does not compete with the work, and that handoffs keep stable media identities. For the mink check its character silhouette, both forepaws where visible, fixed anchor, coherent gaze, run/settle/wave continuity, intentional occlusion and restraint. Route placement feedback to [performing with the mink](../performing-with-astrid-mink/SKILL.md); asset anatomy or pose feedback to [creating mink animations](../creating-mink-animations/SKILL.md).
+
+For a detailed performer continuity pass, use [Reviewing mascot continuity](../reviewing-mascot-continuity/SKILL.md), especially for run/settle transitions, camera handoffs and UI entry.
