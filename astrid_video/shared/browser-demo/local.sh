@@ -176,17 +176,10 @@ export ASTRID_DEMO_URL="http://127.0.0.1:$port/examples/${stage##*/}/index.html?
 ) >"$out/vite.log" 2>&1 &
 vite_pid=$!
 
-for ((attempt=0; attempt<120; attempt++)); do
-  if ! kill -0 "$vite_pid" 2>/dev/null; then
-    cat "$out/vite.log" >&2
-    exit 1
-  fi
-  if curl --fail --silent --max-time 2 "$ASTRID_DEMO_URL" >/dev/null; then
-    break
-  fi
-  sleep 1
-done
-curl --fail --silent --show-error --max-time 2 "$ASTRID_DEMO_URL" >/dev/null
+if ! bash "$here/wait-ready.sh" "$ASTRID_DEMO_URL" "$vite_pid"; then
+  cat "$out/vite.log" >&2
+  exit 1
+fi
 node --experimental-strip-types "$here/prepare-workspace.mjs" "$app" "http://127.0.0.1:$port/examples/${stage##*/}/workspace-loader.html" "$definition_dir" "$demo" "$timeline_archive" "$archive_start" "$archive_seconds"
 if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && ( $mode == smoke || $mode == full ) ]]; then
   node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" "$app" <<'JS'
