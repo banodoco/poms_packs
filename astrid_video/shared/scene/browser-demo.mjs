@@ -79,19 +79,24 @@ export function compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,events
 export function sampleBrowserPlayback(clock,frame){
  check(integer(frame)&&frame<clock.frames,'Frame outside playback');
  let sourceFrame=0,anchorFrame=0,playing=false;
- const advance=to=>playing?Math.min(clock.sourceFrames-1,sourceFrame+elapsedSourceFrames(to,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame)):sourceFrame;
+ const at=to=>{
+  const raw=playing?sourceFrame+elapsedSourceFrames(to,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame):sourceFrame;
+  return {sourceFrame:Math.min(clock.sourceFrames-1,raw),playing:playing&&raw<clock.sourceFrames};
+ };
  for(const event of clock.events){
   if(event.frame>frame)break;
-  if(event.action==='play'&&playing)continue;
-  if(event.action==='pause'&&!playing)continue;
-  sourceFrame=advance(event.frame);anchorFrame=event.frame;
-  if(event.action==='play')playing=sourceFrame<clock.sourceFrames-1;
-  else if(event.action==='pause')playing=false;
+  const now=at(event.frame);
+  if(event.action==='play'&&now.playing)continue;
+  if(event.action==='pause'&&!now.playing){sourceFrame=now.sourceFrame;playing=false;anchorFrame=event.frame;continue;}
+  sourceFrame=now.sourceFrame;playing=now.playing;anchorFrame=event.frame;
+  if(event.action==='play'){
+   if(sourceFrame===clock.sourceFrames-1)sourceFrame=0;
+   playing=true;
+  }else if(event.action==='pause')playing=false;
   else{sourceFrame=Math.round(event.to*clock.sourceFps);playing=false;}
  }
- sourceFrame=advance(frame);
- if(sourceFrame===clock.sourceFrames-1)playing=false;
- return {frame,sourceFrame,sourceTime:sourceFrame/clock.sourceFps,playing,events:clock.events.filter(e=>e.frame===frame)};
+ const now=at(frame);
+ return {frame,sourceFrame:now.sourceFrame,sourceTime:now.sourceFrame/clock.sourceFps,playing:now.playing,events:clock.events.filter(e=>e.frame===frame)};
 }
 
 /** Project a compiled Timeline Assembly revision onto the App's timeline grid.
@@ -112,7 +117,7 @@ export function sampleBrowserTimeline(model,frame,workspaceFps){
     phase=Math.max(phase,i+1);
     if(!change)continue;
     const p=ease(progress);
-    if(p>0&&(at!==change.at||duration!==change.duration||(p>=1&&(asset!==change.asset||label!==change.label))))touched=true;
+    if(p>0&&(at!==change.at||duration!==change.duration))touched=true;
     at=mix(at,change.at,p);duration=mix(duration,change.duration,p);
     if(p>=1){asset=change.asset;label=change.label;}
     if(p<1)break;
@@ -127,10 +132,14 @@ export function sampleBrowserTimeline(model,frame,workspaceFps){
  // state's identity across the boundary instead of issuing another patch.
  while(phase>0){
   const start=Math.max(0,Math.ceil(model.compiledRevisions[phase-1].at*model.fps-1e-7));
-  if(start===0)break;
-  const before=stateAt(start-1);
-  if(JSON.stringify(before.clips)!==state)break;
-  phase=Math.min(phase-1,before.phase);
+  const boundary=stateAt(start);
+  if(JSON.stringify(boundary.clips)!==state)break;
+  const progress=revisionProgress(start/model.fps,model.compiledRevisions[phase-1]);
+  // A revision between output frames can already change the first sampled
+  // state. In that case it belongs to the new epoch, not the previous one.
+  if(progress!==null&&progress>0&&start>0&&JSON.stringify(stateAt(start-1).clips)!==state)break;
+  phase--;
+
  }
  return {frame,clips:current.clips,id:`timeline:${phase}:${state}`};
 }

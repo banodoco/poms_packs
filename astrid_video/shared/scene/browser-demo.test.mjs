@@ -105,3 +105,37 @@ test('pose timing uses Living Composition defaults and rejects unsampled cues',(
  assert.equal(sampleBrowserPoses(script,12).progress,0);
  assert.throws(()=>compileBrowserPoses({fps:10,duration:5,poses:[{at:4.94,layout:'dock',panel:'inspector',lanes:[]}]},poseRegistry),/time/);
 });
+test('playback dwells on the last frame and replays from zero after EOF',()=>{
+ const clock=compileBrowserPlayback({fps:10,frames:50,sourceFps:10,sourceFrames:4,events:[{at:0,action:'play'},{at:1,action:'play'}]});
+ assert.deepEqual([sampleBrowserPlayback(clock,3).sourceFrame,sampleBrowserPlayback(clock,3).playing],[3,true]);
+ assert.deepEqual([sampleBrowserPlayback(clock,4).sourceFrame,sampleBrowserPlayback(clock,4).playing],[3,false]);
+ assert.deepEqual([sampleBrowserPlayback(clock,10).sourceFrame,sampleBrowserPlayback(clock,10).playing],[0,true]);
+ assert.deepEqual([sampleBrowserPlayback(clock,11).sourceFrame,sampleBrowserPlayback(clock,11).playing],[1,true]);
+ const seekEnd=compileBrowserPlayback({fps:10,frames:20,sourceFps:10,sourceFrames:4,events:[{at:0,action:'seek',to:.3},{at:0,action:'play'}]});
+ assert.equal(sampleBrowserPlayback(seekEnd,0).sourceFrame,0);
+});
+
+test('metadata-only revision preserves the original non-grid clip timing',()=>{
+ const model=compileTimeline({timelineDuration:8,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:.02,duration:1.01,label:'A',kind:'video',asset:'old',initiallyDocked:true}],assemblySeconds:1,travelSeconds:.5,revisions:[{at:2,duration:1,clips:[{id:'a',label:'B'}]}]},'assemble',1280,720,24,120);
+ const value=sampleBrowserTimeline(model,72,24).clips[0];
+ assert.equal(value.at,.02);assert.equal(value.duration,1.01);assert.equal(value.label,'B');
+});
+
+test('adjacent atomic reversions do not reuse an earlier patch identity',()=>{
+ for(const field of ['label','asset']){
+  const model=compileTimeline({timelineDuration:8,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'video',asset:'old',initiallyDocked:true}],assemblySeconds:.5,travelSeconds:.1,revisions:[{at:1,duration:1,clips:[{id:'a',[field]:field==='label'?'B':'new'}]},{at:2,duration:1,clips:[{id:'a',[field]:field==='label'?'A':'old'}]}]},'assemble',1280,720,24,120);
+  const a=sampleBrowserTimeline(model,0,24),b=sampleBrowserTimeline(model,48,24),end=sampleBrowserTimeline(model,72,24);
+  assert.deepEqual(end.clips,a.clips);assert.notEqual(end.id,a.id);
+  assert.notEqual(b.id,a.id);assert.notEqual(b.id,end.id);
+  assert.equal(b.id,sampleBrowserTimeline(model,71,24).id);
+ }
+});
+
+test('non-frame-aligned reversions never reuse an ID after another state',()=>{
+ const model=compileTimeline({timelineDuration:8,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label',initiallyDocked:true}],assemblySeconds:.5,travelSeconds:.1,revisions:[{at:1,duration:.5,clips:[{id:'a',at:1}]},{at:1.501,duration:.9,clips:[{id:'a',at:0}]}]},'assemble',1280,720,24,100);
+ let previous=null;const seen=new Set();
+ for(let frame=0;frame<100;frame++){
+  const {id}=sampleBrowserTimeline(model,frame,24);
+  if(id!==previous){assert.equal(seen.has(id),false,`reused at frame ${frame}`);seen.add(id);previous=id;}
+ }
+});
