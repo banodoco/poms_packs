@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {compileBrowserDemo,sampleBrowserDemo,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
+import {compileTimeline} from '../timeline/model.ts';
+import {compileBrowserDemo,compileLegacyBrowserDemo,compileBrowserPoses,sampleBrowserPoses,sampleBrowserTimeline,sampleBrowserDemo,browserFocus,browserCamera,captureBrowserDemo} from './browser-demo.mjs';
 const box={x:10,y:20,width:40,height:30},other={x:50,y:20,width:40,height:30};
 const registry={panels:['inspector'],previews:['standard'],layouts:['normal'],lanes:[],anchors:['panel'],actions:{'panel.value':{default:0,min:0,max:1}}};
 const project={fps:24,canvas:{width:100,height:100},workspace:{id:'fixture'},source:{id:'clip',binding:'fixture.mp4',fps:30,first:10,last:100,rate:.5},views:{wide:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'none'},panel:{layout:'normal',panel:'inspector',preview:'standard',lanes:[],focus:'panel'}},beats:[{id:'intro',view:'wide',frames:3,move:0},{id:'panel',view:'panel',frames:5,move:2,actions:[{target:'panel.value',from:0,to:1,start:1,end:3}]},{id:'outro',view:'wide',frames:3,move:2}]};
@@ -11,3 +12,61 @@ test('moving focus comes only from measured endpoints',()=>{assert.deepEqual(bro
 function host(override=()=>({})){const captured=[];return {captured,apply:async()=>{},observe:async p=>({sourceFrame:p.sourceFrame,ready:true,workspace:'w',player:'p',anchors:{'player.media':box,...(p.view.focus==='none'?{}:{panel:other})},...override(p)}),capture:async x=>captured.push(x)};}
 test('one live host, complete frame inventory, no remounts',async()=>{const h=host();const result=await captureBrowserDemo(compiled(),h);assert.equal(result.frames,11);assert.equal(h.captured.length,11);assert.equal(h.captured[3].focus.opacity,0);assert.equal(h.captured[5].focus.opacity,1);assert.equal(h.captured[10].focus.opacity,0);});
 test('capture refuses wrong frame, missing anchor, remount or unreadiness',async()=>{for(const [override,error] of [[p=>p.frame===4?{sourceFrame:1}:{},/frame mismatch/],[p=>p.frame===4?{anchors:{'player.media':box}}:{},/Missing focus/],[p=>p.frame===4?{player:'new'}:{},/remounted/],[p=>p.frame===4?{ready:false}:{},/readiness/]]){const h=host(override);await assert.rejects(captureBrowserDemo(compiled(),h),error);assert.equal(h.captured.length,4);}});
+
+const poseRegistry={panels:['inspector'],layouts:['dock','compact'],lanes:['words'],anchors:['panel','preview','lane.words']};
+const poseScript={fps:10,duration:5,poses:[{at:0,name:'wide',layout:'dock',panel:'inspector',lanes:[]},{at:2,name:'words',layout:'compact',panel:'inspector',lanes:['words'],transition:{duration:1}}],accents:[{at:2,target:'lane.words',effect:'spotlight',duration:1}]};
+test('modern poses use arrival-based transitions and deterministic spotlight intervals',()=>{
+ const script=compileBrowserPoses(poseScript,poseRegistry);
+ assert.equal(script.frames,50);
+ assert.equal(sampleBrowserPoses(script,9).pose.name,'wide');
+ assert.equal(sampleBrowserPoses(script,10).progress,0);
+ assert.equal(sampleBrowserPoses(script,15).progress,.5);
+ assert.equal(sampleBrowserPoses(script,20).progress,1);
+ assert.equal(sampleBrowserPoses(script,19).accents.length,0);
+ assert.equal(sampleBrowserPoses(script,20).accents[0].target,'lane.words');
+ assert.equal(sampleBrowserPoses(script,30).accents.length,0);
+ assert.deepEqual(sampleBrowserPoses(script,15),sampleBrowserPoses(script,15));
+ assert.throws(()=>sampleBrowserPoses(script,50),/outside/);
+});
+test('rejects invalid poses, accents, unknown keys and references',()=>{
+ const edit=(fn)=>{const input=structuredClone(poseScript);fn(input);return input;};
+ for(const input of [
+  edit(p=>p.poses[0].surprise=true),edit(p=>p.poses[1].transition.extra=true),
+  edit(p=>p.accents[0].extra=true),edit(p=>p.poses[1].panel='missing'),
+  edit(p=>p.poses[1].layout='missing'),edit(p=>p.poses[1].lanes=['missing']),
+  edit(p=>p.poses[1].lanes=['words','words']),edit(p=>p.accents[0].target='missing'),
+  edit(p=>p.accents[0].effect='unknown'),edit(p=>p.accents[0].duration=0),
+  edit(p=>p.accents[0].duration=4),edit(p=>p.poses[1].at=5),
+  edit(p=>p.poses[1].at=0),
+  edit(p=>p.poses[1].transition.duration=-1),
+ ]) assert.throws(()=>compileBrowserPoses(input,poseRegistry),undefined,JSON.stringify(input));
+ const overlap=edit(p=>p.poses.push({at:2.5,layout:'dock',panel:'inspector',lanes:[],transition:{duration:1}}));
+ assert.throws(()=>compileBrowserPoses(overlap,poseRegistry),/overlaps/);
+});
+test('legacy adapter preserves views, beats and sampling',()=>{
+ const direct=compileLegacyBrowserDemo(project,registry),adapted=compileBrowserDemo(project,registry);
+ assert.deepEqual(direct,adapted);
+ for(let frame=0;frame<adapted.totalFrames;frame++)assert.deepEqual(sampleBrowserDemo(adapted,frame),sampleBrowserDemo(direct,frame));
+});
+test('timeline intent uses eased source times and the App workspace grid',()=>{
+ const model=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'Video'}],clips:[{id:'a',track:'v',at:0,duration:2,label:'Before',kind:'video',asset:'old',initiallyDocked:true}],assemblySeconds:1,travelSeconds:.5,revisions:[{at:2,duration:1,clips:[{id:'a',at:1,duration:1,asset:'new',label:'After'}]},{at:4,duration:1,clips:[{id:'a',at:0}]}]},'assemble',1280,720,24,168);
+ const sample=frame=>sampleBrowserTimeline(model,frame,24);
+ const expected=[[49,0],[50,0],[51,.0417],[54,.1667],[60,.5],[72,1]];
+ for(const [frame,at] of expected)assert.equal(sample(frame).clips[0].at,at);
+ assert.equal(sample(60).clips[0].asset,'old');
+ assert.equal(sample(71).clips[0].label,'Before');
+ assert.equal(sample(72).clips[0].asset,'new');
+ assert.equal(sample(72).clips[0].label,'After');
+ assert.deepEqual(sample(60),sample(60));
+ assert.equal(sample(49).id,sample(50).id);
+ assert.notEqual(sample(48).id,sample(120).id);
+ assert.equal(sample(120).clips[0].at,0);
+ assert.throws(()=>sampleBrowserTimeline(model,168,24),/Invalid/);
+});
+test('timeline build-up exposes clips in the compiled model order',()=>{
+ const model=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label'},{id:'b',track:'v',at:4,duration:1,label:'B',kind:'label'}],assemblySeconds:2,travelSeconds:.5,buildUp:{initial:['b'],order:['a']}},'assemble',1280,720,24,120);
+ assert.deepEqual(sampleBrowserTimeline(model,0,24).clips.map(c=>c.id),['a','b']);
+ const derived=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label'},{id:'b',track:'v',at:4,duration:1,label:'B',kind:'label'}],assemblySeconds:2,travelSeconds:.5,buildUp:{}},'assemble',1280,720,24,120);
+ assert.deepEqual(sampleBrowserTimeline(derived,0,24).clips.map(c=>c.id),['a']);
+ assert.deepEqual(sampleBrowserTimeline(derived,36,24).clips.map(c=>c.id),['a','b']);
+});

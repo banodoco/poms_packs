@@ -14,7 +14,80 @@ export function elapsedSourceFrames(frame, outputFps, sourceFps, rate, origin=PL
  return Math.floor((elapsed * rate) / (1000 / sourceFps));
 }
 
-export function compileBrowserDemo(project,registry,{playerClock=false}={}){
+/** Compile the modern pose and spotlight grammar without assuming a workspace
+ * loader or a playback clock. Pose `at` is the arrival time, as in Living
+ * Composition; the transition starts before that arrival. */
+export function compileBrowserPoses({fps,duration,poses,accents=[]},registry){
+ check(integer(fps,1)&&finite(duration)&&duration>0,'Invalid demo duration/fps');
+ const frames=Math.round(duration*fps);
+ check(frames>0&&Array.isArray(poses)&&poses.length>0&&Array.isArray(accents),'Invalid poses/accents');
+ const keys=(value,allowed,label)=>check(value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(k=>allowed.includes(k)),'Unknown or invalid '+label+' key');
+ const time=(value,label)=>{check(finite(value)&&value>=0&&value<duration,'Invalid '+label+' time');const frame=Math.round(value*fps);check(frame<frames,'Invalid '+label+' time');return frame;};
+ const compiled=poses.map((pose,index)=>{
+  keys(pose,['at','name','layout','panel','lanes','transition','title'],'pose');
+  const at=time(pose.at,'pose');
+  check(!index||at>Math.round(poses[index-1].at*fps),'Pose arrivals must increase by at least one frame');
+  check((pose.name===undefined||typeof pose.name==='string'&&pose.name.length>0)&&(pose.title===undefined||typeof pose.title==='string'&&pose.title.length>0),'Invalid pose name/title');
+  check(registry.layouts.includes(pose.layout)&&registry.panels.includes(pose.panel)&&Array.isArray(pose.lanes)&&new Set(pose.lanes).size===pose.lanes.length&&pose.lanes.every(lane=>registry.lanes.includes(lane)),'Unknown module in pose');
+  let length=0;
+  if(pose.transition!==undefined){keys(pose.transition,['duration'],'transition');check(finite(pose.transition.duration)&&pose.transition.duration>=0,'Invalid transition duration');length=Math.round(pose.transition.duration*fps);}
+  const start=Math.max(0,at-length);
+  check(!index||start>=Math.round(poses[index-1].at*fps),'Pose transition overlaps preceding arrival');
+  return {...pose,name:pose.name??`Pose ${index+1}`,at,start,index};
+ });
+ const marks=accents.map((accent,index)=>{
+  keys(accent,['at','target','effect','duration'],'accent');
+  const start=time(accent.at,'accent');
+  check(accent.effect==='spotlight'&&registry.anchors.includes(accent.target),'Unknown accent or anchor');
+  check(finite(accent.duration)&&accent.duration>0&&accent.at+accent.duration<=duration+1e-9,'Invalid accent duration');
+  const end=start+Math.max(1,Math.round(accent.duration*fps));
+  check(end<=frames,'Accent extends past demo');
+  return {...accent,start,end,index};
+ });
+ return {fps,frames,poses:compiled,accents:marks};
+}
+
+/** Sample by frame without mutable animation state. */
+export function sampleBrowserPoses(script,frame){
+ check(integer(frame)&&frame<script.frames,'Frame outside demo');
+ let index=0;
+ for(let i=1;i<script.poses.length;i++){if(frame<script.poses[i].start)break;index=i;}
+ const pose=script.poses[index],previous=script.poses[Math.max(0,index-1)];
+ const progress=pose.at===pose.start?1:ease((frame-pose.start)/(pose.at-pose.start));
+ return {frame,pose,previous,progress,accents:script.accents.filter(a=>frame>=a.start&&frame<a.end)};
+}
+
+/** Project a compiled Timeline Assembly revision onto the App's timeline grid.
+ * The illustration's rounded pixel boxes are deliberately not used as timing.
+ * The phase is part of identity so a later revision can return to an earlier
+ * state without colliding with the App's already-applied patch id. */
+export function sampleBrowserTimeline(model,frame,workspaceFps){
+ check(integer(frame)&&frame<model.frames&&finite(workspaceFps)&&workspaceFps>0,'Invalid timeline sample');
+ const seconds=frame/model.fps;
+ const round4=n=>Math.round(n*10000)/10000;
+ const grid=n=>round4(Math.round(n*workspaceFps)/workspaceFps);
+ let phase=0;
+ const clips=model.clips.filter(c=>!model.buildUp||c.initiallyDocked||seconds>=c.start).map(clip=>{
+  let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label;
+  for(let i=0;i<model.compiledRevisions.length;i++){
+   const rev=model.compiledRevisions[i],change=rev.changes[clip.id];
+   if(seconds<rev.at-1e-7)break;
+   phase=Math.max(phase,i+1);
+   if(!change)continue;
+   const p=ease((seconds-rev.at)/rev.duration);
+   at=mix(at,change.at,p);duration=mix(duration,change.duration,p);
+   if(p>=1){asset=change.asset;label=change.label;}
+   if(p<1)break;
+  }
+  const start=grid(at),end=grid(at+duration);
+  check(end>start,'Timeline edit collapses on workspace frame grid');
+  return {id:clip.id,track:clip.track,at:start,duration:round4(end-start),asset,label};
+ });
+ const state=JSON.stringify(clips);
+ return {frame,clips,id:`timeline:${phase}:${state}`};
+}
+
+export function compileLegacyBrowserDemo(project,registry,{playerClock=false}={}){
  const {fps,canvas,workspace,views,beats,source}=project;
  check(integer(fps,1)&&integer(canvas.width,1)&&integer(canvas.height,1)&&workspace.id,'Invalid canvas/workspace');
  check(source.id&&source.binding&&integer(source.fps,1)&&integer(source.first)&&integer(source.last)&&source.first<=source.last&&finite(source.rate)&&source.rate>=0,'Invalid source clock');
@@ -32,6 +105,12 @@ export function compileBrowserDemo(project,registry,{playerClock=false}={}){
  });check(cursor>0,'Empty project');
  check(source.first+(playerClock?elapsedSourceFrames(cursor-1,fps,source.fps,source.rate):Math.floor((cursor-1)*source.rate*source.fps/fps))<=source.last,'Presentation exceeds source extent');
  return {...project,...(playerClock?{playerClock:true}:{}),beats:steps,totalFrames:cursor,actionDefaults:Object.fromEntries(Object.entries(registry.actions).map(([id,r])=>[id,r.default]))};
+}
+
+/** Keep legacy views/beats as their own input adapter until the remaining modern
+ * workspace, timeline and playback contracts are integrated. */
+export function compileBrowserDemo(project,registry,options={}){
+ return compileLegacyBrowserDemo(project,registry,options);
 }
 
 export function sampleBrowserDemo(project,frame,epoch){
