@@ -1,9 +1,10 @@
 """Declarative offline project runner; domain renderers own scene appearance."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
-import argparse,json,subprocess as sp,shutil,hashlib
+import argparse,json,subprocess as sp,shutil,hashlib,os,tempfile
 from render_scene import plan,render_boundary
 from encode import encode_project,write_receipt
+from app_demo import capture_cached
 P=Path(__file__).resolve().parent
 
 def run(*a):sp.run([str(x) for x in a],check=True)
@@ -26,7 +27,27 @@ def render_project(root,manifest):
   s=specs[id];engine={'agent-at-work':'activity','living-composition':'composition','timeline-assembly':'timeline'}[by[id]['engine']]
   return dict(source=dict(engine=engine,params=s['composition'] if engine=='composition' else s['params'],**({'mode':s.get('mode','assemble')} if engine=='timeline' else {})),frames=length(id),frame=frame)
  def render(id):
-  row=by[id];n=length(id);s=read(root/row['spec']);dest=root/row['output'];engine=row['engine'];path=resolved/(id+'.json');assert round(s.get('duration',n/fps)*fps)==n
+  row=by[id];n=length(id);dest=root/row['output'];engine=row['engine'];path=resolved/(id+'.json')
+  if engine=='app-demo':
+   app=os.environ.get('ASTRID_APP_CHECKOUT')
+   if not app:raise ValueError('ASTRID_APP_CHECKOUT is required for app-demo')
+   fixtures=Path(row['fixtures']);fixtures=fixtures if fixtures.is_absolute() else root/fixtures
+   cached,receipt,reused=capture_cached(app,fixtures,row['demo'],out/'app-demo-cache')
+   compiled=read(cached/'full/compiled-project.json')
+   if (compiled['canvas']['width'],compiled['canvas']['height'],compiled['fps'],compiled['totalFrames'])!=(w,h,fps,n):raise ValueError(f'App demo {id} dimensions, fps or duration differ from project')
+   if row.get('entry'):raise ValueError('App demo does not support generated entry boundaries')
+   dest.parent.mkdir(parents=True,exist_ok=True)
+   fd,tmpname=tempfile.mkstemp(prefix='.'+dest.stem+'-',suffix='.mp4',dir=dest.parent);os.close(fd);tmp=Path(tmpname)
+   try:
+    run('ffmpeg','-y','-v','error','-i',cached/'full/intermediate.mkv','-an','-c:v','libx264','-crf','18','-preset','fast','-threads','2','-pix_fmt','yuv420p' if w%2==0 and h%2==0 else 'yuv444p',tmp)
+    assert count(tmp)==n,(id,count(tmp),n)
+    os.replace(tmp,dest)
+   finally:tmp.unlink(missing_ok=True)
+   if row.get('publishAsset'):shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
+   if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
+   print('APP DEMO',id,'reused' if reused else 'captured',flush=True)
+   return id
+  s=read(root/row['spec']);assert round(s.get('duration',n/fps)*fps)==n
   if row.get('recipe')=='agent-reply':
    s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
@@ -56,4 +77,14 @@ def render_project(root,manifest):
  final=root/m['final'];audio=root/m['audio'];encode_project(listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),audio,final,fps,w,h);assert count(final)==m['frames']
  write_receipt(root/'render-receipt.json',dict(frames=count(final),fps=fps,sha256=sha(final),audioSha256=sha(audio),scenes={id:sha(root/by[id]['output']) for id in by},nativeExport=False,manifestSha256=sha(manifest)));print('FINAL',final,flush=True)
 if __name__=='__main__':
- p=argparse.ArgumentParser();p.add_argument('manifest',type=Path);p.add_argument('--root',type=Path,required=True);a=p.parse_args();render_project(a.root,a.manifest)
+ p=argparse.ArgumentParser();p.add_argument('manifest',type=Path);p.add_argument('--root',type=Path,required=True);a=p.parse_args()
+ if not (P.parent/'astrid_video').is_dir():
+  pack=P.parents[3]
+  with tempfile.TemporaryDirectory(prefix='astrid-project-runner-') as temp:
+   base=Path(temp);shutil.copytree(P,base/'preview',ignore=shutil.ignore_patterns('__pycache__','shared'))
+   (base/'astrid_video').symlink_to(pack/'astrid_video',target_is_directory=True)
+   sources=['shared/composition/handoff.ts','shared/sequence/model.ts','shared/timeline/model.ts','shared/activity/model.ts','shared/mink/model.ts','shared/media.ts','shared/composition/engine.ts','extensions/recipes.ts','shared/deck/living-motion.ts','shared/visuals.ts','rendering/elements/effects/pixel-arm-display/preset.ts']
+   run('tsc','--target','es2020','--module','commonjs','--jsx','react-jsx','--rewriteRelativeImportExtensions','--strict','--rootDir',base/'astrid_video','--outDir',base/'preview',*[base/'astrid_video'/source for source in sources])
+   env={**os.environ,'ASTRID_PACK_CHECKOUT':str(pack)}
+   sp.run(['python',str(base/'preview/render_project.py'),str(a.manifest.resolve()),'--root',str(a.root.resolve())],check=True,env=env)
+ else:render_project(a.root,a.manifest)
