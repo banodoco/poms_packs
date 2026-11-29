@@ -1,0 +1,45 @@
+"""Public descriptor and project-runner trust boundary for App anchors."""
+import json, os, sys, tempfile, types
+from pathlib import Path
+import jsonschema, yaml
+here=Path(__file__).resolve().parent
+root=here.parent/'astrid_video'
+descriptor=yaml.safe_load((root/'rendering/elements/effects/continuous-sequence/element.yaml').read_text())
+params=json.loads((here/'examples/app-demo-zoom/sequence.json').read_text())['params']
+jsonschema.validate(params,descriptor['schema'])
+invalid={**params,'camera':[{'at':0,'target':'app:bad name','easing':'settle'}]}
+assert list(jsonschema.Draft202012Validator(descriptor['schema']).iter_errors(invalid))
+# Import the actual runner while stubbing unrelated render dependencies; it must
+# reject a forged track before invoking a renderer, even without captured assets.
+sys.modules['render_scene']=types.SimpleNamespace(plan=None,render_boundary=None)
+sys.modules['encode']=types.SimpleNamespace(encode_project=None,write_receipt=None)
+sys.modules['app_demo']=types.SimpleNamespace(capture_cached=None)
+import render_project as runner
+render_project=runner.render_project
+with tempfile.TemporaryDirectory() as temp:
+ root=Path(temp)
+ (root/'scene.json').write_text(json.dumps({'duration':1,'params':params,'anchors':{'capture':{'width':1,'height':1,'fps':24,'frames':[]}}}))
+ (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[{'id':'scene','engine':'continuous-sequence','spec':'scene.json','output':'output/scene.mp4','startFrame':0,'endFrame':24}],'cut':['scene'],'audio':'assets/audio.wav','final':'output/final.mp4'}))
+ try: render_project(root,root/'manifest.json')
+ except ValueError as error: assert 'must come from an App demo capture' in str(error)
+ else: raise AssertionError('forged App anchor track accepted')
+with tempfile.TemporaryDirectory() as temp:
+ root=Path(temp)
+ row={'id':'a','engine':'continuous-sequence','spec':'unused','output':'output/a.mp4','startFrame':0,'endFrame':24,'publishAsset':'capture'}
+ other={**row,'id':'b','output':'output/b.mp4'}
+ (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[row,other],'cut':['a'],'audio':'unused','final':'unused'}))
+ try: render_project(root,root/'manifest.json')
+ except ValueError as error: assert 'Duplicate published asset' in str(error)
+ else: raise AssertionError('duplicate asset publishers accepted')
+with tempfile.TemporaryDirectory() as temp:
+ root=Path(temp);capture=root/'capture/full';capture.mkdir(parents=True)
+ (capture/'compiled-project.json').write_text(json.dumps({'canvas':{'width':1600,'height':900},'fps':24,'totalFrames':24}))
+ (capture/'anchors.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':[{'frame':0,'anchors':{}}]}))
+ row={'id':'demo','engine':'app-demo','demo':'demo','fixtures':'fixtures','output':'output/demo.mp4','startFrame':0,'endFrame':24,'publishAsset':'capture'}
+ (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[row],'cut':['demo'],'audio':'unused','final':'unused'}))
+ runner.capture_cached=lambda *args:(capture.parent,{},False)
+ os.environ['ASTRID_APP_CHECKOUT']='unused'
+ try: render_project(root,root/'manifest.json')
+ except ValueError as error: assert 'Incomplete or mismatched App demo anchor track' in str(error)
+ else: raise AssertionError('truncated capture track accepted')
+print('PASS: public App anchor/easing schema, forged tracks, duplicate publishers and incomplete capture refusal')

@@ -18,7 +18,7 @@ metadata:
     visualizer.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:1e6ad7b31f6fe89d5b9876e93448d506f19a3aaa518522c1432b57fbbe81bda3
+  sourceClosureSha256: sha256:ae5e5aac31c10dba8c785d7c87e3176691eab78ee5ad69f4f39c335d513f4a3a
 defaults:
   theme: day
   title: Astrid at work.

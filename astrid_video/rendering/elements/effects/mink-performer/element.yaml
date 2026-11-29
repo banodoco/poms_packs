@@ -16,7 +16,7 @@ metadata:
     named anchors and independent travel, pose timing, facing and depth.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:e7079338161130dad491a940d6360a8d410938e54ea3139879e5b29496c94098
+  sourceClosureSha256: sha256:f422676af5327b90723fd4bef17413476e199f539410f825911c4dcbad66bc8d
 defaults:
   theme: day
   transparent: true

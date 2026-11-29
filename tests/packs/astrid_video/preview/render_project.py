@@ -16,8 +16,10 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
- w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};finished=set();pending=list(by)
+ w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};capture_tracks={};finished=set();pending=list(by)
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
+ publishers=[s['publishAsset'] for s in m['renderOrder'] if s.get('publishAsset')]
+ if len(publishers)!=len(set(publishers)):raise ValueError('Duplicate published asset')
  cursor=0
  for id in m['cut']:
   row=by[id];assert row['startFrame']==cursor and row['endFrame']>cursor;cursor=row['endFrame']
@@ -36,6 +38,10 @@ def render_project(root,manifest):
    compiled=read(cached/'full/compiled-project.json')
    if (compiled['canvas']['width'],compiled['canvas']['height'],compiled['fps'],compiled['totalFrames'])!=(w,h,fps,n):raise ValueError(f'App demo {id} dimensions, fps or duration differ from project')
    if row.get('entry'):raise ValueError('App demo does not support generated entry boundaries')
+   if row.get('publishAsset'):
+    track=read(cached/'full/anchors.json')
+    if (track.get('width'),track.get('height'),track.get('fps'))!=(w,h,fps) or len(track.get('frames',[]))!=compiled['totalFrames']:raise ValueError('Incomplete or mismatched App demo anchor track')
+    track['frameCount']=compiled['totalFrames']
    dest.parent.mkdir(parents=True,exist_ok=True)
    fd,tmpname=tempfile.mkstemp(prefix='.'+dest.stem+'-',suffix='.mp4',dir=dest.parent);os.close(fd);tmp=Path(tmpname)
    try:
@@ -43,7 +49,9 @@ def render_project(root,manifest):
     assert count(tmp)==n,(id,count(tmp),n)
     os.replace(tmp,dest)
    finally:tmp.unlink(missing_ok=True)
-   if row.get('publishAsset'):shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
+   if row.get('publishAsset'):
+    shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
+    capture_tracks[row['publishAsset']]=track
    if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
    print('APP DEMO',id,'reused' if reused else 'captured',flush=True)
    return id
@@ -51,6 +59,16 @@ def render_project(root,manifest):
   if row.get('recipe')=='agent-reply':
    s=plan('reply',params={**s['params'],'width':w,'height':h,'fps':fps,'frames':n})[0];anchors[id]=s['anchor']
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
+  if engine=='continuous-sequence':
+   if 'anchors' in s:raise ValueError('Sequence anchor tracks must come from an App demo capture')
+   dependencies=set(row.get('dependsOn',[]));pending_deps=list(dependencies)
+   while pending_deps:
+    dep=pending_deps.pop()
+    for ancestor in by[dep].get('dependsOn',[]):
+     if ancestor not in dependencies:dependencies.add(ancestor);pending_deps.append(ancestor)
+   allowed={by[dep].get('publishAsset') for dep in dependencies if by[dep]['engine']=='app-demo'}
+   available={p['asset']:capture_tracks[p['asset']] for p in s['params']['panels'] if p.get('asset') in allowed and p.get('asset') in capture_tracks}
+   if available:s['anchors']=available
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
   if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)
   else:

@@ -21,7 +21,7 @@ metadata:
   role: card
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:bde8cb652cb588a7ee1ca31516589cf4562be06edc7c3522485cd8b41749ba47
+  sourceClosureSha256: sha256:dbf46661b508a71303d1138b849aa945ab5b789ee3e49c91ccc42f082048f750
 defaults:
   theme: day
   seed: 17

@@ -308,7 +308,7 @@ const appDemo = {
     if (!editor || !player) throw Error('Missing native shell/player');
     const anchors: Record<string, ReturnType<typeof box>> = {};
     const required=new Set(['player.media',...(focus==='none'?[]:[focus])]);
-    const keys=modern?[...new Set([...selectors.keys(),...required])]:[...required];
+    const keys=[...new Set([...selectors.keys(),...required])];
     for (const key of keys) {
       const element = Array.from(document.querySelectorAll(anchorSelector(key))).find(candidate => {
         const bounds = box(candidate);
@@ -316,6 +316,10 @@ const appDemo = {
       });
       if (!element) {if(required.has(key))throw Error(`Missing visible native anchor: ${key}`);continue;}
       anchors[key] = box(element);
+    }
+    for (const element of document.querySelectorAll<HTMLElement>('.clip-action[data-clip-id]')) {
+      const id=element.dataset.clipId, bounds=box(element);
+      if(id && bounds.width>0 && bounds.height>0 && visibleElement(element)) anchors[`clip.${id}`]=bounds;
     }
     const result=readiness(frame),ready=result.ready;
     return {workspace: identity(editor), player: identity(player), ready, sourceFrame: modern ? result.observed?.frame ?? -1 : ready ? frame : -1, ...(modern?{media:result.media,delivery:result.observed?{generation:result.observed.generation,deliveredGeneration:result.observed.deliveredGeneration}:null}:{}), anchors};

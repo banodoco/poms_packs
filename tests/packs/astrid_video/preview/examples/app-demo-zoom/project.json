@@ -1,0 +1,43 @@
+{
+  "width": 1600,
+  "height": 900,
+  "fps": 24,
+  "frames": 120,
+  "renderOrder": [
+    {
+      "id": "demo",
+      "engine": "app-demo",
+      "demo": "demo",
+      "fixtures": "fixtures",
+      "output": "output/demo.mp4",
+      "startFrame": 0,
+      "endFrame": 96,
+      "publishAsset": "capture"
+    },
+    {
+      "id": "zoom",
+      "engine": "continuous-sequence",
+      "spec": "sequence.json",
+      "dependsOn": [
+        "demo"
+      ],
+      "output": "output/zoom.mp4",
+      "startFrame": 24,
+      "endFrame": 120
+    },
+    {
+      "id": "chapter",
+      "engine": "continuous-sequence",
+      "spec": "chapter.json",
+      "output": "output/chapter.mp4",
+      "startFrame": 0,
+      "endFrame": 24
+    }
+  ],
+  "cut": [
+    "chapter",
+    "zoom"
+  ],
+  "audio": "assets/audio.wav",
+  "final": "output/final.mp4"
+}
