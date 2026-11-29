@@ -1,9 +1,11 @@
+import {useSyncExternalStore} from 'react';
+import {ConversationPresentation, type ConversationItem} from '@/shared/components/conversation/index.ts';
 import {getClipDurationInFrames, secondsToFrames} from '@/tools/video-editor/lib/config-utils.ts';
 import {setPreviewPlaybackPreferences} from '@/tools/video-editor/components/PreviewPanel/previewPlaybackPreferences.ts';
-import {mountAstridDemo, type DemoFocus} from '@/app/demo/index.tsx';
+import {mountAstridDemo, type DemoFocus, type DemoController} from '@/app/demo/index.tsx';
 import {ASTRID_EDITOR_EXTENSIONS} from '@astrid/packs/rendering/editor/catalog';
 import type {DataKindSourceItem} from '@astrid/editor-sdk';
-import type {DemoBrowserEffects, DemoDefinition} from './demo-types.ts';
+import type {DemoBrowserEffects, DemoDefinition, DemoView} from './demo-types.ts';
 
 const definitions = import.meta.glob<{default: DemoDefinition}>('./demos/*/definition.ts', {eager: true});
 const effectsModules = import.meta.glob<DemoBrowserEffects>('./demos/*/effects.tsx', {eager: true});
@@ -20,9 +22,22 @@ if (!demo || (requestedDemo !== null && demo.id !== requestedDemo)) {
 }
 const effects = effectsModules[definitionPath.replace(/definition\.ts$/, 'effects.tsx')];
 const {workspace, panels} = demo;
-const sourceFile = workspace.seed.registry?.assets[demo.source.id]?.file;
-if (!sourceFile) throw Error(`Missing source file for asset ${demo.source.id}`);
-const source = new URL(sourceFile, document.baseURI).href;
+const modern = 'poses' in demo;
+const legacySource = 'source' in demo ? demo.source : null;
+const sourceFps = legacySource?.fps ?? workspace.seed.config.output?.fps;
+if (!sourceFps) throw Error('Missing timeline frame rate');
+const sourceFile = legacySource ? workspace.seed.registry?.assets[legacySource.id]?.file : undefined;
+if (legacySource && !sourceFile) throw Error(`Missing source file for asset ${legacySource.id}`);
+const source = sourceFile ? new URL(sourceFile, document.baseURI).href : '';
+let conversation: readonly ConversationItem[] = [];
+let draft='';
+let chatSnapshot={conversation,draft};
+const subscribers = new Set<() => void>();
+function ScriptedConversation() {
+ const snapshot=useSyncExternalStore(callback=>{subscribers.add(callback);return()=>subscribers.delete(callback);},()=>chatSnapshot);
+ return <ConversationPresentation items={snapshot.conversation} label="Astrid" avatarSrc="/astrid-mink-provisional.webp" footer={<textarea aria-label="Message" readOnly value={snapshot.draft} />} />;
+}
+
 
 const nativeIds = demo.nativeExtensions ?? [];
 const nativeExtensions = ASTRID_EDITOR_EXTENSIONS.filter(extension => nativeIds.includes(String(extension.manifest.id)));
@@ -35,7 +50,7 @@ const host = mountAstridDemo(root, {
   workspace,
   extensions: [...nativeExtensions, ...(effects?.extensions ?? [])],
   dark: options.get('theme') !== 'light',
-  chat: options.get('chat') === 'off' ? false : undefined,
+  chat: options.get('chat') === 'off' ? false : 'chat' in demo && demo.chat ? <ScriptedConversation /> : undefined,
   chatToggle: interactive,
   themeToggle: interactive,
 });
@@ -92,17 +107,17 @@ function identity(element: Element) {
 
 // Markers have no clip id, so require a one-for-one URL multiset for all
 // active video clip IDs. This also catches one missing marker among valid ones.
-const videoClips = stepped ? workspace.seed.config.clips.flatMap(clip => {
+let videoClips = stepped ? workspace.seed.config.clips.flatMap(clip => {
   const track = workspace.seed.config.tracks.find(track => track.id === clip.track);
   if (!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
   const asset = workspace.seed.registry?.assets[clip.asset];
   if (!asset?.type?.startsWith('video')) return [];
   if (!asset.file) throw Error(`Video clip ${clip.id} has no file`);
-  const start = Math.max(0, secondsToFrames(clip.at, demo.source.fps));
-  return [{id:clip.id, start, end:start + getClipDurationInFrames(clip, demo.source.fps), src:new URL(asset.file, document.baseURI).href}];
+  const start = Math.max(0, secondsToFrames(clip.at, sourceFps));
+  return [{id:clip.id, start, end:start + getClipDurationInFrames(clip, sourceFps), src:new URL(asset.file, document.baseURI).href}];
 }) : [];
 function checkPresented(expected: readonly {id:string;src:string}[], actual: readonly {src:string;frame:string|null;decoded:boolean}[], frame:number, failures:readonly string[]) {
-  if (!expected.length || failures.some(id => expected.some(clip => clip.id === id))) return false;
+  if ((!modern && !expected.length) || failures.some(id => expected.some(clip => clip.id === id))) return false;
   const remaining = [...actual];
   for (const clip of expected) {
     const index = remaining.findIndex(marker => marker.src === clip.src && marker.decoded && marker.frame === String(frame));
@@ -142,7 +157,7 @@ const appDemo = {
   source,
   anchorSelector,
   ready: () => host.controller?.ready() === true,
-  view(view: DemoDefinition['views'][string]) {
+  view(view: DemoView) {
     const panel = panels[view.panel];
     if (!panel) throw Error(`Unknown panel destination: ${view.panel}`);
     let transcript = false;
@@ -158,7 +173,22 @@ const appDemo = {
   },
   seek: (seconds: number) => controller().seek(seconds),
   playbackRate: (rate: number) => setPreviewPlaybackPreferences({rate}),
+  applyFrame(frame: {conversation:ConversationItem[];draft:string;patch:{id:string;patch:Parameters<DemoController['applyPatch']>[1]}|null;timeline:{clips:{id:string;at:number;duration:number;asset?:string}[]}|null}) {
+    if(frame.patch)controller().applyPatch(frame.patch.id,frame.patch.patch);
+    conversation=frame.conversation;draft=frame.draft;chatSnapshot={conversation,draft};for(const notify of subscribers)notify();
+    if(frame.timeline)videoClips=frame.timeline.clips.flatMap(clip=>{
+      const original=workspace.seed.config.clips.find(item=>item.id===clip.id);
+      const track=workspace.seed.config.tracks.find(item=>item.id===original?.track);
+      const asset=clip.asset?workspace.seed.registry?.assets[clip.asset]:undefined;
+      if(!original||original.enabled===false||original.active===false||original.disabled||original.hidden||original.deleted||original.opacity===0||track?.opacity===0||!asset?.type?.startsWith('video'))return [];
+      if(!asset.file)throw Error(`Video clip ${clip.id} has no file`);
+      const start=Math.max(0,secondsToFrames(clip.at,sourceFps));
+      return [{id:clip.id,start,end:start+Math.max(1,secondsToFrames(clip.duration,sourceFps)),src:new URL(asset.file,document.baseURI).href}];
+    });
+  },
+  pause: () => controller().pause(),
   play() {
+    if(modern){controller().play();return;}
     const button = document.querySelector<HTMLButtonElement>('button[aria-label="Play"]');
     if (!button) throw Error('Native playback control unavailable');
     button.click();

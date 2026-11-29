@@ -91,3 +91,10 @@ test('waiting detail remains visible in the pending action',()=>{
  const c=compileConversation({seed:1,fps:10,frames:30,messages:[],actions:[{id:'w',start:0,end:1,name:'Build',status:'waiting',result:'Need approval from the editor'}]});
  const before=conversationFrame(c,5)[0].pairs[0],after=conversationFrame(c,15)[0].pairs[0];assert.equal(before.call.content,'Build');assert.equal(after.result,null);assert.equal(after.call.tool_status,'in_progress');assert.match(after.call.content,/Need approval from the editor/);
 });
+
+test('running cues remain in progress rather than becoming results',()=>{
+ const c=compileConversation({fps:10,frames:31,seed:1,messages:[],actions:[{id:'task',start:0,end:1,name:'Working',status:'running'}]});
+ const item=conversationFrame(c,20)[0];
+ assert.equal(item.pairs[0].result,null);
+ assert.equal(item.pairs[0].call.content,'Working');
+});

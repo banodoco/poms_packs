@@ -69,3 +69,8 @@ test('each lane supplies a transcript or both schema and source items',()=>{
   for(const lane of [{kindId:'beats'},{kindId:'beats',schemaRef:'astrid.beats/v1'}]) assert.equal(validate({...base,lanes:{beats:lane}}),false);
  }
 });
+
+test('the App cue set uses running and rejects waiting',()=>{
+ assert.ok(validate(changed(['chat','actions',0,'status'],'running')));
+ assert.equal(validate(changed(['chat','actions',0,'status'],'waiting')),false);
+});

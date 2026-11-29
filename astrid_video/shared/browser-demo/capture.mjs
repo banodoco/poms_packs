@@ -140,6 +140,7 @@ const demoUrl=new URL(process.env.ASTRID_DEMO_URL);
 demoUrl.searchParams.delete('controls');
 const demoId=demoUrl.searchParams.get('demo');
 const definition=await loadDemo(definitionDir,demoId);
+if('poses' in definition)throw Error('Modern App demos require stepped capture');
 const project=compileBrowserDemo(definition,createRegistry(definition));
 const interactionNames=new Set(project.beats.flatMap(beat=>beat.interaction?[beat.interaction]:[]));
 let createInteractions;
@@ -349,6 +350,22 @@ const waitPresented=async plan=>{
 };
 const host={
  async apply(plan){
+  if(project.kind==='modern'){
+   await advance(plan.frame);
+   if(lastBeat!==plan.beat.id&&plan.pose.pose){
+    await call('focus',null);await call('clear');await call('view',plan.view);lastBeat=plan.beat.id;
+   }
+   await call('applyFrame',plan);
+   for(const event of plan.playback.events){
+    if(event.action==='seek')await call('seek',event.to);
+    else await call(event.action);
+   }
+   // Let the App commit a patch/transport event on this same virtual step.
+   await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
+   await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
+   if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
+   await waitPresented(plan);lastFrame=plan.sourceFrame;return;
+  }
   if(epoch)Object.assign(plan,sampleBrowserDemo(project,plan.frame,epoch));
   const interaction=plan.beat.interaction?interactions[plan.beat.interaction]:undefined;
   if(lastBeat!==plan.beat.id){
