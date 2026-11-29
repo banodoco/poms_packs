@@ -60,28 +60,38 @@ def tissue(out,cells,pal,tile):
  cols=(w+tile-1)//tile;rows=(h+tile-1)//tile;grid=np.zeros((rows,cols),np.uint8);idx={'body':1,'shadow':2,'light':3}
  a=np.array([(c['x']//tile,c['y']//tile,idx[c['tone']]) for c in cells],dtype=np.int32);grid[a[:,1],a[:,0]]=a[:,2];mask=cv2.resize(grid,(cols*tile,rows*tile),interpolation=cv2.INTER_NEAREST)[:h,:w]
  for i,col in enumerate([pal['accent'],pal['accentText'],'#FFBE79'],1):out[mask==i]=bgr(col)
-def draw(out,l,pal):
+def draw(out,l,pal,material=None):
  b=l['box'];x,y=b['x'],b['y'];r=l['reveal'];im=get_card(l,pal)
+ if not drift.classic(material):
+  # Keep domain-authored positions and timing; replace the legacy crawl mask
+  # with an ordinary, continuous whole-card opacity transition.
+  x0,y0,x1,y1=max(0,x),max(0,y),min(w,x+b['width']),min(h,y+b['height'])
+  if x1>x0 and y1>y0:
+   roi=out[y0:y1,x0:x1];pixels=im[y0-y:y1-y,x0-x:x1-x];a=r['progress']
+   if a>=1:roi[:]=pixels
+   elif a>0:roi[:]=cv2.addWeighted(roi,1-a,pixels,a,0)
+  return
  for rect in r['revealed']:
   sx,sy,rw,rh=(rect[k] for k in ('x','y','width','height'));x0,y0,x1,y1=max(0,x+sx),max(0,y+sy),min(w,x+sx+rw),min(h,y+sy+rh)
   if x1>x0 and y1>y0:out[y0:y1,x0:x1]=im[y0-y:y1-y,x0-x:x1-x]
- for rect in ([] if drift.enabled() else r['sparks']):
+ for rect in r['sparks']:
   x0,y0,x1,y1=max(0,x+rect['x']),max(0,y+rect['y']),min(w,x+rect['x']+rect['width']),min(h,y+rect['y']+rect['height'])
   if x1>x0 and y1>y0:roi=out[y0:y1,x0:x1];roi[:]=np.rint(roi*.28+np.array(bgr(pal['accent']))*.72).astype(np.uint8)
-def draw_frame(f,exclude=()):
+def draw_frame(f,exclude=(),material=None):
+ material=drift.options(material)
  pal=f['palette'];out=np.full((h,w,3),bgr(pal['background']),np.uint8);tile=f['tile']
- if drift.enabled():
-  items=[(l['id'],l['box']) for l in f['layers'] if l['id'] not in exclude]
-  layer=drift.background((w,h),items,f['frame']/fps,protect_top=round(h*.06))
+ if drift.enabled(material):
+  items=[(l['id'],l['box']) for l in f['layers'] if l['id'] not in exclude and l['id'] not in material['excludeObjects']]
+  layer=drift.background((w,h),items,f['frame']/fps*material['driftSpeed'],opacity=material['driftOpacity'],protect_top=round(h*.06))
   im=Image.alpha_composite(Image.new('RGBA',(w,h),pal['background']),layer);out=cv2.cvtColor(np.asarray(im),cv2.COLOR_RGBA2BGR)
-  tissue(out,f['overlay'],pal,tile) # retain semantic workflow connections behind cards
- else:tissue(out,f['back'],pal,tile)
+ elif drift.classic(material):tissue(out,f['back'],pal,tile)
+ if not drift.classic(material) and material['showConnections']:tissue(out,f['overlay'],pal,tile) # semantic connections behind cards
  for l in f['layers']:
-  if l['id'] not in exclude:draw(out,l,pal)
- if not drift.enabled():
+  if l['id'] not in exclude:draw(out,l,pal,material)
+ if drift.classic(material):
   for l in f['layers']:
    if l['id'] not in exclude:tissue(out,l['front'],pal,tile)
-  tissue(out,f['overlay'],pal,tile)
+  if material['showConnections']:tissue(out,f['overlay'],pal,tile)
  return out
 
 def main():

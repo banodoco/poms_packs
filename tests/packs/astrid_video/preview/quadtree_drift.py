@@ -2,12 +2,27 @@
 The domain renderers supply real card geometry; this module paints background only.
 No project assets, render order, or foreground painting are owned here.
 """
-import hashlib, math, os, random
+import hashlib, math, os, random, json
 from functools import lru_cache
 from PIL import Image, ImageDraw
 W,H=960,540
 PALETTE=[(212,103,27),(236,161,83),(252,208,158)]
-def enabled():return os.environ.get('ASTRID_VIDEO_BACKGROUND')=='independent-drift'
+def options(value=None):
+    """Per-render options; no process-global mutation by the parallel runner."""
+    if value is None:
+        value=json.loads(os.environ.get('ASTRID_VIDEO_MATERIAL_OPTIONS','{}'))
+        value={'backgroundTreatment':os.environ.get('ASTRID_VIDEO_BACKGROUND','classic'),**value}
+    if not isinstance(value,dict):raise ValueError('Material options must be an object')
+    o={'backgroundTreatment':'classic','driftSpeed':1.,'driftOpacity':1.,'showConnections':True,'excludeObjects':[],**value}
+    if o['backgroundTreatment'] not in ('classic','none','independent-drift'):raise ValueError('Unknown backgroundTreatment')
+    for k,lo,hi in [('driftSpeed',0,3),('driftOpacity',0,1)]:
+        v=o[k]
+        if type(v) not in (int,float) or not math.isfinite(v) or not lo<=v<=hi:raise ValueError('Invalid '+k)
+    if type(o['showConnections']) is not bool or not isinstance(o['excludeObjects'],list) or any(not isinstance(i,str) for i in o['excludeObjects']):raise ValueError('Invalid material controls')
+    return o
+
+def enabled(value=None):return options(value)['backgroundTreatment']=='independent-drift'
+def classic(value=None):return options(value)['backgroundTreatment']=='classic' 
 def stable_id(id):return int.from_bytes(hashlib.sha256(str(id).encode()).digest()[:4],'big')
 def smooth(x):
  x=max(0,min(1,x)); return x*x*(3-2*x)
