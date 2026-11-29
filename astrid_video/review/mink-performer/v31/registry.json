@@ -1,0 +1,41 @@
+{
+  "cell": {
+    "width": 96,
+    "height": 88,
+    "anchorX": 48,
+    "anchorY": 80
+  },
+  "source": "v26 lift frames 3,4,5,6,8,9,10; v27 point-up strip scaled uniformly about the ground anchor; original run and settle unchanged.",
+  "sprites": {
+    "lift": {
+      "frames": 7,
+      "frameMs": 83,
+      "loop": false,
+      "sha256": "7d2317b5cb50cb3ec679d2981ef4f17efe4dcdb390329441bb5a028f47351d42"
+    },
+    "present-idle": {
+      "frames": 1,
+      "frameMs": 83,
+      "loop": false,
+      "sha256": "a8d9a63b91c27fb63d645a987273b60428e4450d8c2f38aef880ff66041007de"
+    },
+    "point-up": {
+      "frames": 8,
+      "frameMs": 83,
+      "loop": false,
+      "sha256": "f33fdf1024374a473a3390e985195f773854124e298d7dd036579211eef48be8"
+    },
+    "run": {
+      "frames": 11,
+      "frameMs": 70,
+      "loop": true,
+      "sha256": "8658c61d4c5397a23926e56f7327aaff24b29a3ad7c61486b7dafce648ab0671"
+    },
+    "settle": {
+      "frames": 3,
+      "frameMs": 90,
+      "loop": false,
+      "sha256": "181c32a734e74973fe4c5440d731334e0481dcc14dcabf85301795ec023dd312"
+    }
+  }
+}
