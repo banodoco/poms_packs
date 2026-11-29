@@ -504,6 +504,12 @@ try{
  }
  await call('seek',project.source.first/project.source.fps);
  await waitPreload(project.source.first);
+ // Native CSS/WAAPI timelines otherwise run during the host's wall-time
+ // readiness waits, allowing short animations to finish before observation.
+ if(project.kind==='modern'){
+  await protocol.send('Animation.enable');
+  await protocol.send('Animation.setPlaybackRate',{playbackRate:0});
+ }
  await page.clock.pauseAt(STEPPED_WALL_TIME);
  await page.evaluate(()=>window.__astridSteppedClock.lock());
  if(project.source.rate>0)await call('play');
