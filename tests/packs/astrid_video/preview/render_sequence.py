@@ -3,6 +3,7 @@ Project media lives outside the source pack; the local mapping is preview-only.
 """
 from pathlib import Path
 import sys,subprocess as sp,json
+from sequence_media import SequenceMedia
 from PIL import Image,ImageDraw,ImageFont
 import cv2
 P=Path(__file__).resolve().parent
@@ -11,17 +12,7 @@ cv2.setNumThreads(1);p=sp.Popen(['node',str(P/'sequence-plan.cjs'),str(spec),str
 from functools import lru_cache
 @lru_cache(None)
 def font(size,kind):return ImageFont.truetype('/usr/share/fonts/truetype/dejavu/'+{'serif':'DejaVuSerif.ttf','sans':'DejaVuSans.ttf','mono':'DejaVuSansMono.ttf'}[kind],max(1,round(size)))
-class Video:
- def __init__(self,path):
-  self.cap=cv2.VideoCapture(str(path));self.rate=self.cap.get(cv2.CAP_PROP_FPS);self.count=int(self.cap.get(cv2.CAP_PROP_FRAME_COUNT));self.last=-1;self.im=None
-  if not self.cap.isOpened() or not self.count:raise ValueError(str(path))
- def get(self,i):
-  i=min(self.count-1,max(0,i))
-  if i==self.last:return self.im
-  if i!=self.last+1:self.cap.set(cv2.CAP_PROP_POS_FRAMES,i)
-  ok,f=self.cap.read();assert ok,i;self.last=i;self.im=Image.fromarray(cv2.cvtColor(f,cv2.COLOR_BGR2RGB));return self.im
-@lru_cache(None)
-def source(slot,kind):return Video(assets/(slot+'.mp4')) if kind=='video' else Image.open(assets/(slot+'.png')).convert('RGBA')
+media=SequenceMedia(assets,json.loads(spec.read_text()).get('mediaSources',{}))
 @lru_cache(None)
 def title(title,eyebrow,subtitle):
  im=Image.new('RGB',(960,540),s['background']);d=ImageDraw.Draw(im);d.text((74,69),eyebrow or '',font=font(16,'mono'),fill=s['accentText']);d.text((69,148),title,font=font(118,'serif'),fill=s['foreground']);d.text((78,303),subtitle or '',font=font(29,'sans'),fill=s['muted']);return im
@@ -36,14 +27,14 @@ def paste(im,src,b,nearest=False,fit='contain'):
 def mink(im,m):
  if not m:return
  st=m['state'];i=st['index'];sp=spr[st['sprite']].crop((i*96,0,(i+1)*96,88));sp=sp.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if st['facing']=='left' else sp;paste(im,sp,m['box'],True,'stretch')
-enc=sp.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','fast','-crf','19','-threads','2','-pix_fmt','yuv420p',str(out)],stdin=sp.PIPE)
+enc=sp.Popen(['ffmpeg','-y','-v','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{w}x{h}','-r',str(fps),'-i','-','-an','-c:v','libx264','-preset','fast','-crf','19','-threads','2','-pix_fmt','yuv420p' if w%2==0 and h%2==0 else 'yuv444p',str(out)],stdin=sp.PIPE)
 for line in p.stdout:
  f=json.loads(line);im=Image.new('RGB',(w,h),s['background']);actor=f.get('mink');drawn=False
  for n in f['layers']:
   if actor and actor.get('behind')==n['id']:mink(im,actor);drawn=True
   if n['kind']=='title':src=title(n['title'],n.get('eyebrow'),n.get('subtitle'))
   else:
-   src=source(n['asset'],n['kind'])
+   src=media.source(n['asset'],n['kind'])
    if n['kind']=='video':src=src.get(round((n['sourceStart']+n['sourceFrame']/fps)*src.rate))
   paste(im,src,n['box'],False,'stretch' if n['kind']=='title' else n.get('fit','contain'))
   if n.get('frame'):
@@ -51,4 +42,6 @@ for line in p.stdout:
  if not drawn:mink(im,actor)
  enc.stdin.write(im.tobytes())
 enc.stdin.close();assert p.wait()==0 and enc.wait()==0
+media_receipt=Path(sys.argv[7]) if len(sys.argv)>7 else out.with_suffix('.media.json')
+media_receipt.write_text(json.dumps(media.verify(),indent=2)+'\n')
 print(out,meta['frames'],'frames')
