@@ -6,6 +6,7 @@ here=Path(__file__).resolve().parent
 root=here.parent/'astrid_video'
 descriptor=yaml.safe_load((root/'rendering/elements/effects/continuous-sequence/element.yaml').read_text())
 params=json.loads((here/'examples/app-demo-zoom/sequence.json').read_text())['params']
+assert (here/'examples/app-demo-zoom/fixtures/passing-shapes/definition.ts').read_bytes()==(root/'shared/browser-demo/examples/passing-shapes/definition.ts').read_bytes()
 jsonschema.validate(params,descriptor['schema'])
 invalid={**params,'camera':[{'at':0,'target':'app:bad name','easing':'settle'}]}
 assert list(jsonschema.Draft202012Validator(descriptor['schema']).iter_errors(invalid))

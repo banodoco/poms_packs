@@ -1,0 +1,66 @@
+{
+  "duration": 7,
+  "params": {
+    "world": {
+      "width": 1,
+      "height": 1
+    },
+    "panels": [
+      {
+        "id": "app",
+        "kind": "video",
+        "asset": "public-capture",
+        "rect": {
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        "sourceEnd": 7
+      }
+    ],
+    "camera": [
+      {
+        "at": 0,
+        "center": {
+          "x": 0.5,
+          "y": 0.5
+        },
+        "mode": "cut"
+      },
+      {
+        "at": 2,
+        "target": "app:panel",
+        "zoom": 1.7,
+        "duration": 0.75,
+        "easing": "settle"
+      },
+      {
+        "at": 5,
+        "target": "app:lane.words",
+        "zoom": 1.3,
+        "duration": 1
+      }
+    ],
+    "actor": {
+      "start": {
+        "x": 0.15,
+        "y": 0.8
+      },
+      "size": 0.12,
+      "cues": [
+        {
+          "at": 5.4,
+          "duration": 0.5,
+          "action": "run",
+          "to": "app:lane.words"
+        },
+        {
+          "at": 6,
+          "duration": 0.5,
+          "action": "present"
+        }
+      ]
+    }
+  }
+}
