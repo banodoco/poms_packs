@@ -105,7 +105,7 @@ export function timelineFrame(c:Compiled,frame:number){
  const blocks=c.clips.filter(clip=>!c.buildUp||clip.initiallyDocked||seconds>=clip.start).map(clip=>{
   const p=c.mode==='play'||clip.initiallyDocked?1:clamp01((seconds-clip.start)/Math.max(1e-9,clip.arrival-clip.start)),e=ease(p);
   let updated:{at:number;duration:number;asset?:string;label:string}=clip,change:typeof c.compiledRevisions[number]['changes'][string]|undefined,r=0;
-  for(const rev of c.compiledRevisions){const next=rev.changes[clip.id];if(!next||seconds<rev.at-1e-7)continue;change=next;r=seconds>=rev.at+rev.duration-1e-7?1:clamp01((seconds-rev.at)/rev.duration);if(r===1)updated=next;else break;}
+  for(const rev of c.compiledRevisions){const next=rev.changes[clip.id];const progress=revisionProgress(seconds,rev);if(!next||progress===null)continue;change=next;r=progress;if(r===1)updated=next;else break;}
   const box=change?between(change.from,change.to,ease(r)):between(clip.from,clip.to,e);if(p>0&&p<1)box.y-=Math.round(Math.sin(Math.PI*p)*c.height*.035);
   const moving=(p>0&&p<1)||(r>0&&r<1),active=playing&&p===1&&timelineTime>=updated.at&&timelineTime<updated.at+updated.duration;
   if(moving&&c.intensity>0){const effort=Math.sin(Math.PI*(r>0&&r<1?r:p)),dx=r>0&&change?change.to.x-change.from.x:clip.to.x-clip.from.x,dy=r>0&&change?change.to.y-change.from.y:clip.to.y-clip.from.y,mag=Math.max(1,Math.hypot(dx,dy));swarm(tissue,box,frame,c.fps,c.seed,clip.index,effort,c.intensity*Math.min(1,effort*2.8),{x:dx/mag,y:dy/mag},1,c.spread,c.flow,effort);}
@@ -118,6 +118,13 @@ export function timelineFrame(c:Compiled,frame:number){
  return {chromeOpacity:c.entryChromeSeconds?ease(seconds/c.entryChromeSeconds):1,frame,seconds,playing,timelineTime,playhead:c.x0+c.span*timelineTime/c.duration,playerOpacity:c.mode==='play'?1:ease((seconds-c.playbackAt+.12)/.25),blocks,cells,players:c.panels.map(p=>({...p,sourceFrame:Math.round(p.sourceStart*c.fps)+Math.max(0,Math.floor(timelineTime*c.fps+1e-7))})),assembled:blocks.filter(b=>b.p===1).length};
 }
 export type TimelineFrame=ReturnType<typeof timelineFrame>;
+
+/** Shared revision boundary and interpolation semantics for visual and App directors. */
+export function revisionProgress(seconds:number,revision:{at:number;duration:number}){
+ if(seconds<revision.at-1e-7)return null;
+ return seconds>=revision.at+revision.duration-1e-7?1:clamp01((seconds-revision.at)/revision.duration);
+}
+
 
 /** Preflight every revision, including intermediate replacements and source ranges. */
 export function validateRevisionMedia(c:Compiled,input:MediaSettings,fps:number){

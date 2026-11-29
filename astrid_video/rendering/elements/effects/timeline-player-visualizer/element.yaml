@@ -17,7 +17,7 @@ metadata:
     tracks, with a shared source clock and active clip highlights.
   geometry:
     full_frame: true
-  sourceClosureSha256: sha256:8b2e6a3776ab7419cdb16e36fd784d8fac7620632a4f94f36813d1bb674f26a1
+  sourceClosureSha256: sha256:2be0ecdf39d63d007be550ac09a9852d5b9291dc8af941d038731195eb9b2d2b
 defaults:
   theme: day
   title: Inside the edit.
