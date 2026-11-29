@@ -1,0 +1,31 @@
+{
+  "width": 1600,
+  "height": 900,
+  "fps": 24,
+  "frames": 48,
+  "renderOrder": [
+    {
+      "id": "demo",
+      "engine": "app-demo",
+      "demo": "demo",
+      "fixtures": "fixtures",
+      "output": "output/demo.mp4",
+      "startFrame": 0,
+      "endFrame": 24
+    },
+    {
+      "id": "activity",
+      "engine": "agent-at-work",
+      "spec": "activity.json",
+      "output": "output/activity.mp4",
+      "startFrame": 24,
+      "endFrame": 48
+    }
+  ],
+  "cut": [
+    "demo",
+    "activity"
+  ],
+  "audio": "assets/audio.wav",
+  "final": "output/final.mp4"
+}

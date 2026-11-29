@@ -2,14 +2,14 @@
 set -euo pipefail
 
 usage() {
-  echo 'Usage: local.sh APP OUTPUT serve|smoke|full [--timeline FILE | --demo ID] [--hide-chat] [--theme dark|light]' >&2
+  echo 'Usage: local.sh APP OUTPUT serve|smoke|full|inspect [--timeline FILE | --demo ID] [--hide-chat] [--theme dark|light]' >&2
   echo 'Timeline options: --start SECONDS --seconds SECONDS' >&2
   echo 'Named demos use ASTRID_DEMO_FIXTURES and accept ASTRID_DEMO_DEFAULT.' >&2
   echo 'Set ASTRID_DEMO_STEPPED_CLOCK=1 to opt into stepped real-playback capture.' >&2
   exit 2
 }
 
-if [[ $# -lt 3 || ! $3 =~ ^(serve|smoke|full)$ ]]; then usage; fi
+if [[ $# -lt 3 || ! $3 =~ ^(serve|smoke|full|inspect)$ ]]; then usage; fi
 
 app_arg=$1
 output_arg=$2
@@ -55,6 +55,8 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -n $demo_override && -n $timeline_archive ]]; then usage; fi
+# Archive captures use the modern director and its stepped readiness contract.
+if [[ -n $timeline_archive && -z ${ASTRID_DEMO_STEPPED_CLOCK:-} ]]; then export ASTRID_DEMO_STEPPED_CLOCK=1; fi
 if [[ -z $timeline_archive && ( -n $archive_start || -n $archive_seconds ) ]]; then usage; fi
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -86,7 +88,7 @@ out=$(cd "$output_arg" && pwd)
 # may clean artifacts, and an existing lock is always treated as user data.
 output_owned=0
 output_lock="$out/.astrid-capture-lock"
-if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && $mode != serve ]]; then
+if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && $mode != serve && $mode != inspect ]]; then
   if ! mkdir -- "$output_lock" 2>/dev/null; then
     echo 'Stepped capture requires a fresh, empty output directory (already claimed).' >&2
     exit 1
@@ -169,22 +171,13 @@ fi
 mkdir -p "$app/examples"
 stage=$(mktemp -d "$app/examples/astrid-video-demo-XXXXXX")
 mkdir "$stage/demos"
-cp "$here/index.html" "$here/entry.tsx" "$here/demo-types.ts" "$stage/"
+cp "$here/index.html" "$here/entry.tsx" "$here/demo-types.ts" "$here/workspace-loader.html" "$here/workspace-loader.ts" "$here/readiness-policy.mjs" "$here/readiness-policy.d.mts" "$stage/"
 definition_dir="$stage/demos/$demo"
 if [[ -n $timeline_archive ]]; then
-  archive_args=("$timeline_archive" "$definition_dir")
-  if [[ -n $archive_start ]]; then archive_args+=(--start "$archive_start"); fi
-  if [[ -n $archive_seconds ]]; then archive_args+=(--seconds "$archive_seconds"); fi
-  python3 "$here/prepare-archive.py" "${archive_args[@]}"
+  mkdir "$definition_dir"
 else
   cp -R "$fixtures/$demo" "$definition_dir"
 fi
-node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" <<'JS'
-import {pathToFileURL} from 'node:url';
-const [plan, directory, demo] = process.argv.slice(2);
-const {loadDemo} = await import(pathToFileURL(plan));
-await loadDemo(directory, demo);
-JS
 
 controls=off
 if [[ $mode == serve ]]; then controls=on; fi
@@ -207,6 +200,26 @@ for ((attempt=0; attempt<120; attempt++)); do
   sleep 1
 done
 curl --fail --silent --show-error --max-time 2 "$ASTRID_DEMO_URL" >/dev/null
+node --experimental-strip-types "$here/prepare-workspace.mjs" "$app" "http://127.0.0.1:$port/examples/${stage##*/}/workspace-loader.html" "$definition_dir" "$demo" "$timeline_archive" "$archive_start" "$archive_seconds"
+if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && ( $mode == smoke || $mode == full ) ]]; then
+  node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" <<'JS'
+import {pathToFileURL} from 'node:url';
+const [plan, directory, demo] = process.argv.slice(2);
+const {loadDemo} = await import(pathToFileURL(plan));
+await loadDemo(directory, demo);
+JS
+  node --experimental-strip-types "$here/prepare-silent.mjs" "$app" "$definition_dir" "$demo"
+fi
+node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" <<'JS'
+import {pathToFileURL} from 'node:url';
+const [plan, directory, demo] = process.argv.slice(2);
+const {loadDemo} = await import(pathToFileURL(plan));
+await loadDemo(directory, demo);
+JS
+if [[ $mode == inspect ]]; then
+  node --experimental-strip-types "$here/inspect.mjs" "$definition_dir" "$demo" "$app"
+  exit 0
+fi
 echo "Astrid demo is available at $ASTRID_DEMO_URL"
 
 if [[ $mode == serve ]]; then

@@ -119,7 +119,8 @@ export function compileModernBrowserDemo(project,registry){
  const durationFrames=items=>Math.max(1,...items.filter(c=>!sourceTracks.has(c.track)).map(c=>Math.round(c.at*sourceFps)+Math.max(1,Math.round(c.duration*sourceFps))));
  const sourceFrames=durationFrames(clips);
  const bounds=timeline?Array.from({length:frames},(_,frame)=>durationFrames(sampleBrowserTimeline(timeline,frame,sourceFps).clips)):undefined;
- const playback=compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds,events:project.playback??[]});
+ const reanchors=timeline?Array.from({length:frames},(_,frame)=>Boolean(browserTimelinePatch(timeline,frame,workspace))):undefined;
+ const playback=compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds,reanchors,events:project.playback??[]});
  const firstMedia=clips.find(c=>c.asset),source={id:firstMedia?.asset??workspace.id,binding:firstMedia?.asset??workspace.id,fps:sourceFps,first:0,last:Math.max(...(bounds??[sourceFrames]))-1,rate:0};
  const beats=poseScript.poses.map((pose,index)=>{const start=index===0?0:pose.start,end=index+1<poseScript.poses.length?poseScript.poses[index+1].start:frames;return {id:`pose-${index+1}`,index,start,end,frames:end-start,move:pose.at-pose.start,view:`pose-${index+1}`,section:'',title:pose.title??'',detail:''};});
  return {kind:'modern',id:project.id,...(project.outputFile===undefined?{}:{outputFile:project.outputFile}),definition:project,fps,canvas,workspace,source,totalFrames:frames,poseScript,chat,timeline,playback,beats,actionDefaults:{}};
@@ -184,8 +185,8 @@ export function sampleBrowserPoses(script,frame){
 
 /** Compile transport events onto output frames. An authored seek pauses the App
  * and begins a new clock epoch; play may be authored at the same frame. */
-export function compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds,events=[]}){
- check(integer(fps,1)&&integer(frames,1)&&integer(sourceFps,1)&&integer(sourceFrames,1)&&Array.isArray(events)&&(!bounds||Array.isArray(bounds)&&bounds.length===frames&&bounds.every(n=>integer(n,1))),'Invalid playback clock');
+export function compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds,reanchors,events=[]}){
+ check(integer(fps,1)&&integer(frames,1)&&integer(sourceFps,1)&&integer(sourceFrames,1)&&Array.isArray(events)&&(!bounds||Array.isArray(bounds)&&bounds.length===frames&&bounds.every(n=>integer(n,1)))&&(!reanchors||Array.isArray(reanchors)&&reanchors.length===frames&&reanchors.every(value=>typeof value==='boolean')&&bounds),'Invalid playback clock');
  let previous=-1,previousTime=-1;
  const steps=events.map(event=>{
   check(event&&typeof event==='object'&&!Array.isArray(event),'Invalid playback event');
@@ -197,7 +198,7 @@ export function compileBrowserPlayback({fps,frames,sourceFps,sourceFrames,bounds
   if(event.action==='seek')check(finite(event.to)&&event.to>=0&&Math.round(event.to*sourceFps)<(bounds?.[frame]??sourceFrames),'Invalid playback seek');
   return {...event,frame};
  });
- return {fps,frames,sourceFps,sourceFrames,...(bounds?{bounds}:{}),events:steps};
+ return {fps,frames,sourceFps,sourceFrames,...(bounds?{bounds}:{}),...(reanchors?{reanchors}:{}),events:steps};
 }
 export function sampleBrowserPlayback(clock,frame){
  check(integer(frame)&&frame<clock.frames,'Frame outside playback');
@@ -237,13 +238,15 @@ export function sampleBrowserPlayback(clock,frame){
 function sampleVariablePlayback(clock,frame){
  let sourceFrame=0,anchorSource=0,anchorFrame=0,playing=false;
  for(let step=0;step<=frame;step++){
-  const limit=clock.bounds[step];
-  if(sourceFrame>=limit){sourceFrame=limit-1;anchorSource=sourceFrame;anchorFrame=step;playing=false;}
-  else if(step>0&&limit!==clock.bounds[step-1]&&playing){anchorSource=sourceFrame;anchorFrame=step;}
+  const limit=clock.bounds[step],previousLimit=step?clock.bounds[step-1]:limit;
+  // The real player receives its RAF tick under the previously delivered
+  // duration before this output step applies a timeline patch.
   if(playing){
    const predicted=anchorSource+elapsedSourceFrames(step,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame);
-   if(predicted<limit)sourceFrame=predicted;else playing=false;
+   if(predicted<previousLimit)sourceFrame=predicted;else playing=false;
   }
+  if(sourceFrame>=limit){sourceFrame=limit-1;anchorSource=sourceFrame;anchorFrame=step;playing=false;}
+  else if(step>0&&(limit!==previousLimit||clock.reanchors?.[step])&&playing){anchorSource=sourceFrame;anchorFrame=step;}
   for(const event of clock.events)if(event.frame===step){
    if(event.action==='seek'){sourceFrame=Math.round(event.to*clock.sourceFps);playing=false;anchorSource=sourceFrame;anchorFrame=step;}
    else if(event.action==='pause')playing=false;
