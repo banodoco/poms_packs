@@ -9,11 +9,12 @@ import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,
 // Installed before document scripts. The sandbox owns its clock independently of the
 // parent, including when an opaque frame is created after capture has paused.
 export const WAITING_ACTION_LIMIT = 'A waiting action state is not supported by the first cue set; it needs an App presentation change.';
+export const ANIMATION_CONTROL_LIMIT = 'Animations created by timers between sampled frames can start up to one frame late. An initially paused animation remains frozen if later played. Arbitrary animation controls during capture are not supported.';
 export const SCRIPTED_CHAT_LIMIT = 'The conversation is scripted and director-authored; live assistant or tool outcomes were not reproduced. Real-App chat comparison unavailable (local Runtime chat returns 503 without external model activity).';
 export function captureLimitsFor(kind,{scriptedChat=false}={}){
  const limits=['First-frame cover startup is intermittent: 0/10 failures in the controlled 959ff51 full-capture set; a prior failure was Preload readiness failed at source frame 10 with an opaque cover.', 'Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
  if(kind==='modern'&&scriptedChat)limits.push(SCRIPTED_CHAT_LIMIT);
- if(kind==='modern')limits.push(WAITING_ACTION_LIMIT, 'Archives support one transcript source per asset; multiple sources are rejected.', 'frame-overlay and end-spanning-layer are rejected because their nested media lacks readiness markers.', 'Standalone slide-up, fade, fade-up, scale-in, slide-left and type-on animations are rejected because of App registry render errors.');
+ if(kind==='modern')limits.push(WAITING_ACTION_LIMIT, ANIMATION_CONTROL_LIMIT, 'Archives support one transcript source per asset; multiple sources are rejected.', 'frame-overlay and end-spanning-layer are rejected because their nested media lacks readiness markers.', 'Standalone slide-up, fade, fade-up, scale-in, slide-left and type-on animations are rejected because of App registry render errors.');
  return limits;
 }
 export function classifyPreloadError(error,frame){
