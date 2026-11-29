@@ -22,7 +22,7 @@ launcher=astrid_video/shared/browser-demo/local.sh
 "$launcher" "$APP" "$OUT/take-1" full --demo demo
 ```
 
-This fixture produces `$OUT/take-1/full/demo.mp4` at 1600 × 900, 24 fps. For an interactive preview, use `serve` and open the printed URL. For settled stills, use `smoke`. A full capture runs smoke before recording every frame. Each stepped smoke or full capture needs a fresh empty output directory. `--theme light` and `--hide-chat` control presentation. `ASTRID_DEMO_PORT` selects the local Vite port (default 2222). Google Chrome is the launcher's default browser when the browser override is unset.
+This fixture produces `$OUT/take-1/full/demo.mp4` at 1600 × 900, 24 fps. Use `serve` and open the printed URL to inspect the mounted workspace and its controls. To run the cues and save a still at the midpoint of each beat, use `smoke`. A full capture runs smoke before recording every frame. Each stepped smoke or full capture needs a fresh empty output directory. `--theme light` and `--hide-chat` control presentation. `ASTRID_DEMO_PORT` selects the local Vite port (default 2222). Google Chrome is the launcher's default browser when the browser override is unset.
 
 ## Choose a workspace
 
@@ -101,7 +101,7 @@ A modern full capture writes these files beneath the chosen output directory.
 
 | File | Use |
 | --- | --- |
-| `smoke/smoke-receipt.json` and settled stills | Review panel and lane visibility, workspace identity, and observed player and delivery frames. |
+| `smoke/smoke-receipt.json` and midpoint stills | Review panel and lane visibility, workspace identity, and observed player and delivery frames. |
 | `full/<id>.mp4`, `full/intermediate.mkv` | Review the H.264 deliverable or use the lossless FFV1 intermediate in the next edit. Set `outputFile` to a lowercase, hyphenated MP4 filename to override the movie name. |
 | `full/storyboard.png`, `full/timing-summary.json` | Review each pose at arrival, and check frame numbers for transitions and accents. |
 | `full/anchors.json`, `full/frames/` | Inspect visible DOM boxes on each frame in logical canvas coordinates, and the full-density PNGs. |
@@ -109,7 +109,7 @@ A modern full capture writes these files beneath the chosen output directory.
 
 To check repeatability, run the same full capture into another empty directory and compare `full/frames` with `node astrid_video/shared/browser-demo/compare-frames.mjs FIRST/full/frames SECOND/full/frames`. Read `vite.log` and the capture phase's `diagnostics.json` if a capture fails.
 
-For a multi-scene film, use an `app-demo` row with `demo` and `fixtures` in the project manifest and set `ASTRID_APP_CHECKOUT` to a clean App checkout. Match the project width, height, fps and scene frame count. The runner uses the intermediate and caches the capture by spec, resolved workspace, fixture and asset contents, App and pack commits, and capture source. Changing only a later scene reuses the capture, after the runner verifies receipt and sidecar hashes. A missing or changed required sidecar fails verification. The row uses an ordinary cut and does not accept a generated entry boundary. The example supplies a 24-frame App shot and a 24-frame Agent at Work shot, with commands to generate the soundtrack and render. [Runnable project](../../../tests/packs/astrid_video/preview/examples/app-demo-project/README.md)
+For a multi-scene film, use an `app-demo` row with `demo` and `fixtures` in the project manifest and set `ASTRID_APP_CHECKOUT` to a clean App checkout. Match the project width, height, fps and scene frame count. The runner uses the intermediate and caches the capture by spec, resolved workspace, fixture and asset contents, App and pack commits, and capture source. Changing only a later scene reuses the capture, after the runner verifies receipt and sidecar hashes. A missing or changed required sidecar fails verification. The row uses an ordinary cut and does not accept a generated entry boundary. The example supplies a 24-frame App shot and a 24-frame Agent at Work shot. Its copy command creates a project directory. If you used the setup above, set `OUT="$OUT/mixed-project"` before following the example so the copy creates that new child and places `project.json` directly inside it. [Runnable project](../../../tests/packs/astrid_video/preview/examples/app-demo-project/README.md)
 
 ## Capture limits
 
