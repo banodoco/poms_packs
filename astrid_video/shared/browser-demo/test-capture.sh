@@ -11,6 +11,14 @@ app=$(cd "$1" && pwd)
 run_root=${2:-"$pack/../run/apd6-capture"}
 mkdir -p "$run_root"
 run=$(mktemp -d "$run_root/run.XXXXXX")
+app_git=''
+mismatch_app=''
+fault_app=''
+cleanup_worktrees() {
+  [[ -n $app_git && -n $mismatch_app && -d $mismatch_app ]] && git -C "$app_git" worktree remove --force "$mismatch_app" >/dev/null 2>&1 || true
+  [[ -n $app_git && -n $fault_app && -d $fault_app ]] && git -C "$app_git" worktree remove --force "$fault_app" >/dev/null 2>&1 || true
+}
+trap cleanup_worktrees EXIT
 export ASTRID_DEMO_BROWSER=${ASTRID_DEMO_BROWSER:-chromium}
 if [[ -z ${ASTRID_DEMO_PORT:-} ]]; then
   ASTRID_DEMO_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
@@ -32,18 +40,34 @@ assert value['workspace']=={'example':'light-study-v1'}
 assert len(value['poses'])==2
 PY
 
-mismatch_app=${ASTRID_DEMO_CONTRACT_MISMATCH_APP:-"$pack/../astrid-app"}
-if [[ ! -f "$mismatch_app/src/app/demo/index.tsx" ]]; then
-  echo 'Set ASTRID_DEMO_CONTRACT_MISMATCH_APP to an older App checkout.' >&2
-  exit 2
-fi
-node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$mismatch_app" <<'JS' >"$run/contract-mismatch.log" 2>&1
+node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$app" <<'JS' >"$run/contract-known-good.log" 2>&1
 import assert from 'node:assert/strict';
 import {pathToFileURL} from 'node:url';
-const [{assertAppContract,checkoutCommit}, app] = await import(pathToFileURL(process.argv[2])).then(async m=>[m,process.argv[3]]);
-const commit=checkoutCommit(app);
-assert.throws(()=>assertAppContract(app),error=>error.message===`Unsupported App demo contract at ${commit}; requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8`);
+const {assertAppContract}=await import(pathToFileURL(process.argv[2]));
+assert.equal(assertAppContract(process.argv[3]).version,1);
 JS
+app_git=$(git -C "$app" rev-parse --show-toplevel)
+mismatch_app="$run/contract-mismatch-app"
+git -C "$app_git" worktree add --detach "$mismatch_app" "$(git -C "$app" rev-parse HEAD)" >"$run/contract-worktree.log" 2>&1
+ln -s "$app/node_modules" "$mismatch_app/node_modules"
+python3 - "$mismatch_app/src/app/demo/index.tsx" <<'PY'
+from pathlib import Path
+import sys
+path=Path(sys.argv[1]);source=path.read_text()
+needle='export const contract={version:1,'
+if needle not in source: raise SystemExit('Known-good App contract source shape changed; cannot synthesize mismatch safely')
+path.write_text(source.replace(needle,'export const contract={version:2,',1))
+PY
+if ASTRID_DEMO_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()') \
+  "$here/local.sh" "$mismatch_app" "$run/contract-mismatch" inspect --demo passing-shapes >"$run/contract-mismatch.log" 2>&1; then
+  echo 'Synthetic mismatched App contract unexpectedly passed.' >&2
+  exit 1
+fi
+if ! grep -Fq 'Unsupported App demo contract at' "$run/contract-mismatch.log" || ! grep -Fq 'requires App e895952e7e2b1b90701d8d50096c4bbc2ea474b8' "$run/contract-mismatch.log"; then
+  echo 'Synthetic contract mismatch failed for an unexpected reason.' >&2
+  cat "$run/contract-mismatch.log" >&2
+  exit 1
+fi
 
 ASTRID_DEMO_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
 export ASTRID_DEMO_PORT
@@ -60,13 +84,33 @@ for case in unknown-cue foreign-asset conflicting-patch failure-as-success missi
   ASTRID_DEMO_PORT=$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1]); s.close()')
   export ASTRID_DEMO_PORT
   mode=inspect
+  case_app=$app
   if [[ $case == runtime-request ]]; then mode=full; fi
-  if "$here/local.sh" "$app" "$out" "$mode" --demo "$case" >"$run/invalid-$case.log" 2>&1; then
+  if [[ $case == failure-as-success ]]; then
+    # Test-only fault in an isolated App worktree: the authored failed action is
+    # displayed as completed, so the pack guard must reject before publication.
+    fault_app="$run/fault-app"
+    git -C "$app_git" worktree add --detach "$fault_app" "$(git -C "$app" rev-parse HEAD)" >"$run/fault-worktree.log" 2>&1
+    ln -s "$app/node_modules" "$fault_app/node_modules"
+    python3 - "$fault_app/src/shared/components/conversation/actionGroupLogs.ts" <<'PY'
+from pathlib import Path
+import sys
+path=Path(sys.argv[1]);source=path.read_text()
+needle='export function actionStatus(pair: ConversationToolCallPair): string {\n'
+fault="export function actionStatus(pair: ConversationToolCallPair): string {\n  if (pair.result?.tool_status === 'failed') return 'completed'; // APD-6 test-only presentation fault\n"
+if source.count(needle)!=1: raise SystemExit('Could not apply isolated failed-action presentation fault')
+path.write_text(source.replace(needle,fault,1))
+PY
+    case_app=$fault_app
+    mode=full
+  fi
+  if "$here/local.sh" "$case_app" "$out" "$mode" --demo "$case" >"$run/invalid-$case.log" 2>&1; then
     echo "Invalid fixture unexpectedly captured: $case" >&2
     exit 1
   fi
   case "$case" in
-    unknown-cue|failure-as-success) pattern="Invalid App demo" ;;
+    unknown-cue) pattern="Unknown or invalid pose key" ;;
+    failure-as-success) pattern="Conversation action failed-render status mismatch at output" ;;
     foreign-asset) pattern="unknown asset" ;;
     conflicting-patch) pattern="overlapping revisions" ;;
     missing-anchor) pattern="Unknown accent or anchor" ;;
@@ -77,9 +121,16 @@ for case in unknown-cue foreign-asset conflicting-patch failure-as-success missi
     cat "$run/invalid-$case.log" >&2
     exit 1
   fi
-  if find "$out" -type f -name '*.mp4' -print -quit | grep -q .; then
-    echo "Invalid fixture left an MP4: $case" >&2
+  if [[ $case == failure-as-success ]] && ! grep -Fq "expected failed, observed finished" "$run/invalid-$case.log"; then
+    echo "Failure-as-success did not report the expected failed-to-finished mismatch." >&2
+    cat "$run/invalid-$case.log" >&2
+    exit 1
+  fi
+  if find "$out" -type f \( -name '*.mp4' -o -name 'receipt.json' -o -name 'smoke-receipt.json' \) -print -quit | grep -q .; then
+    echo "Invalid fixture left a published capture artifact: $case" >&2
     exit 1
   fi
 done
+git -C "$app_git" worktree remove --force "$mismatch_app"
+if [[ -d "$run/fault-app" ]]; then git -C "$app_git" worktree remove --force "$run/fault-app"; fi
 printf 'APD-6 capture proof passed. Evidence: %s\n' "$run"

@@ -18,7 +18,7 @@ poses:
     lanes: []
     transition:
       duration: 0
-  - at: 4
+  - at: 8
     name: Follow the clip
     layout: compact
     panel: inspector
@@ -26,27 +26,33 @@ poses:
     transition:
       duration: 0.8
 accents:
-  - at: 4.5
+  - at: 8.5
     target: player.media
     effect: spotlight
-    duration: 0.7
+    duration: 0.3
 chat:
   seed: 17
   messages:
     - id: prompt
       role: user
-      at: 1
+      at: 8.1
       duration: 1.5
       text: Describe how the shapes move.
     - id: reply
       role: assistant
-      at: 3
-      duration: 2.5
+      at: 10
+      duration: 1.5
       text: The amber circle and blue block pass one another.
   actions:
     - id: describe
-      start: 2
-      end: 4
+      start: 9
+      end: 10
       name: Inspect the timeline
       status: done
       result: The motion is visible across the clip.
+playback:
+  - at: 0
+    action: seek
+    to: 8
+  - at: 0
+    action: play
