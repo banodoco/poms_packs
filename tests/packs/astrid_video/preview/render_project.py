@@ -53,7 +53,7 @@ def render_project(root,manifest):
    with ThreadPoolExecutor(max_workers=3) as pool:done=list(pool.map(render,batch))
   else:done=[render(ready[0])]
   finished.update(done);pending=[id for id in pending if id not in finished]
- final=root/m['final'];audio=root/m['audio'];encode_project(listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),audio,final,fps);assert count(final)==m['frames']
+ final=root/m['final'];audio=root/m['audio'];encode_project(listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),audio,final,fps,w,h);assert count(final)==m['frames']
  write_receipt(root/'render-receipt.json',dict(frames=count(final),fps=fps,sha256=sha(final),audioSha256=sha(audio),scenes={id:sha(root/by[id]['output']) for id in by},nativeExport=False,manifestSha256=sha(manifest)));print('FINAL',final,flush=True)
 if __name__=='__main__':
  p=argparse.ArgumentParser();p.add_argument('manifest',type=Path);p.add_argument('--root',type=Path,required=True);a=p.parse_args();render_project(a.root,a.manifest)

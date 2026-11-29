@@ -61,6 +61,12 @@ here=$(cd "$(dirname "$0")" && pwd)
 app=$(cd "$app_arg" && pwd)
 port=${ASTRID_DEMO_PORT:-2222}
 
+node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$app" <<'JSCONTRACT'
+import {pathToFileURL} from 'node:url';
+const {assertAppContract}=await import(pathToFileURL(process.argv[2]));
+assertAppContract(process.argv[3]);
+JSCONTRACT
+
 if [[ -n $timeline_archive ]]; then
   demo=timeline-archive
 else
@@ -100,20 +106,22 @@ cleanup() {
   if [[ $status -ne 0 && $output_owned == 1 && $mode == full ]]; then
     # This request claimed an empty output directory. Remove only its own
     # pending or partially published success artifacts, retaining diagnostics.
-    rm -f -- "$out/smoke/smoke-receipt.pending.json" "$out/full/receipt.pending.json" \
-      "$out/smoke/smoke-receipt.json" "$out/full/receipt.json"
-    rm -f -- "$out/full/.astrid-pending.mp4"
+    rm -f -- "$out/smoke/smoke-receipt.pending.json" "$out/full/receipt.pending.json"
+    rm -f -- "$out/full/.astrid-pending.mp4" "$out/full/.astrid-pending-intermediate.mkv" \
+      "$out/full/.astrid-pending-storyboard.png" "$out/full/.astrid-pending-timing-summary.json" \
+      "$out/full/.astrid-pending-anchors.json" "$out/full/.astrid-pending-ffprobe.json"
     if [[ -f $out/full/compiled-project.json ]]; then
       local movie_name
       movie_name=$(python3 - "$out/full/compiled-project.json" <<'PYCLEAN'
 import json, re, sys
 with open(sys.argv[1]) as file: project=json.load(file)
+if project.get('kind')=='modern': sys.exit(0)
 name=project.get('outputFile', f"{project['id']}.mp4")
 if not re.fullmatch(r'[a-z0-9][a-z0-9-]*\.mp4', name): raise ValueError('invalid movie name')
 print(name)
 PYCLEAN
 ) || movie_name=
-      if [[ -n $movie_name ]]; then rm -f -- "$out/full/$movie_name"; fi
+      if [[ -n $movie_name ]]; then rm -f -- "$out/full/$movie_name" "$out/smoke/smoke-receipt.json" "$out/full/receipt.json"; fi
     fi
   fi
   if [[ -n $vite_pid ]]; then
@@ -190,9 +198,26 @@ from pathlib import Path
 out=Path(sys.argv[1]); full=out/'full'
 p=json.loads((full/'compiled-project.json').read_text())
 movie=full/p.get('outputFile',f"{p['id']}.mp4")
-os.replace(full/'.astrid-pending.mp4', movie)
-os.replace(out/'smoke'/'smoke-receipt.pending.json', out/'smoke'/'smoke-receipt.json')
-os.replace(full/'receipt.pending.json', full/'receipt.json')
+if p.get('kind')=='modern':
+    pairs=[(full/('.astrid-pending-'+name),full/name) for name in ('intermediate.mkv','storyboard.png','timing-summary.json','anchors.json','ffprobe.json')]
+    pairs.extend([(full/'.astrid-pending.mp4',movie),(out/'smoke'/'smoke-receipt.pending.json',out/'smoke'/'smoke-receipt.json'),(full/'receipt.pending.json',full/'receipt.json')])
+    published=[]
+    try:
+        for source,target in pairs:
+            os.link(source,target)  # Refuse a file another writer created after the output was claimed.
+            stat=target.stat();published.append((target,stat.st_dev,stat.st_ino))
+        for source,_ in pairs:source.unlink()
+    except BaseException:
+        for target,device,inode in published:
+            try:
+                stat=target.stat()
+                if (stat.st_dev,stat.st_ino)==(device,inode):target.unlink()
+            except FileNotFoundError:pass
+        raise
+else:
+    os.replace(full/'.astrid-pending.mp4', movie)
+    os.replace(out/'smoke'/'smoke-receipt.pending.json', out/'smoke'/'smoke-receipt.json')
+    os.replace(full/'receipt.pending.json', full/'receipt.json')
 PYFINAL
     fi
   fi
