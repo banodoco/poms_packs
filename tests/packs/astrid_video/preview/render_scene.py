@@ -3,6 +3,7 @@ No project geometry or motion is calculated here. Not a native export."""
 from pathlib import Path
 import json, subprocess as sp, sys, math
 import cv2
+import quadtree_drift as drift
 from PIL import Image, ImageDraw, ImageFont
 P=Path(__file__).resolve().parent
 
@@ -75,6 +76,9 @@ def boundary_images(boundary,assets):
   if f['frame']==0:yield source.canvas();continue
   if f['frame']==boundary['frames']-1:yield target.canvas();continue
   im=Image.blend(a,b,f['chrome'])
+  if drift.enabled(target.material):
+   m=drift.options(target.material);moving=[(o['id'],o['box'],f['chrome']) for o in f['objects']]+[(o['id'],o['box'],f['chrome']*o['opacity']) for o in f['enter']]
+   halo=drift.background((w,h),moving,f['frame']/fps*m['driftSpeed'],opacity=m['driftOpacity'],gain=m['driftGain'],protect_top=round(h*.06),field=False);im.paste(halo,(0,0),halo)
   for o in f['objects']:
    _,_,bw,bh=rect(o['box']);clock=o['sourceFrame']
    old=source.paint(o['id'],clock).resize((bw,bh),Image.Resampling.LANCZOS)

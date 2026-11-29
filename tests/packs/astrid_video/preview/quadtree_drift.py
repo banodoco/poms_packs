@@ -127,18 +127,23 @@ def satellites(d,items,t):
     cell(d,xx+u,yy+v,size,PALETTE[(j+i)%3],sp,deep,j+i,a*(.86+.14*(i%2)))
 
 
-def background(size,items,t,opacity=1,protect_top=0,gain=1):
-    """Paint a transparent rear layer from (stable id, actual pixel box) pairs.
+def background(size,items,t,opacity=1,protect_top=0,gain=1,field=True):
+    """Paint a transparent rear layer from (stable id, actual pixel box[, weight]) items.
     Direct evaluation supports arbitrary seek order and endpoint repainting.
+    ``weight`` (0..1, default 1) fades an item's halo and its pull on the field, so
+    clusters can arrive and leave with their item instead of popping. ``field=False``
+    paints only the item halos (e.g. for objects travelling across a scene boundary).
     """
     w,h=size; valid={}
-    for id,b in items:
+    for item in items:
+        id,b=item[0],item[1];weight=float(item[2]) if len(item)>2 else 1.
         x,y,bw,bh=(b[k] for k in ('x','y','width','height'))
-        if min(bw,bh)>0 and x<w and y<h and x+bw>0 and y+bh>0:
-            valid[id]=((x+bw/2)*W/w,(y+bh/2)*H/h,bw*W/w,bh*H/h,1.)
-    field_layer=Image.new('RGBA',(W,H)); satellites(ImageDraw.Draw(field_layer),list(valid.values()),t)
+        if weight>0 and min(bw,bh)>0 and x<w and y<h and x+bw>0 and y+bh>0:
+            valid[id]=((x+bw/2)*W/w,(y+bh/2)*H/h,bw*W/w,bh*H/h,min(1.,weight))
+    field_layer=Image.new('RGBA',(W,H))
+    if field:satellites(ImageDraw.Draw(field_layer),list(valid.values()),t)
     local=Image.new('RGBA',(W,H));d=ImageDraw.Draw(local)
-    for id,(cx,cy,bw,bh,a) in valid.items():halo(d,cx,cy,bw,bh,t,.34*opacity,phase=stable_id(id))
+    for id,(cx,cy,bw,bh,a) in valid.items():halo(d,cx,cy,bw,bh,t,.34*opacity*a,phase=stable_id(id))
     if opacity!=1:field_layer.putalpha(field_layer.getchannel('A').point(lambda a:round(a*opacity)))
     layer=Image.alpha_composite(field_layer,local).resize(size,Image.Resampling.NEAREST)
     # Richer material: retain the original motion, hues, and geometry; raise alpha only.
