@@ -1,5 +1,5 @@
 import {existsSync} from 'node:fs';
-import {writeFile,mkdir} from 'node:fs/promises';
+import {writeFile,mkdir,readFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {createRequire} from 'node:module';
@@ -9,9 +9,13 @@ import {compileBrowserDemo,sampleBrowserDemo,captureBrowserDemo,browserSnapshot,
 // parent, including when an opaque frame is created after capture has paused.
 export const WAITING_ACTION_LIMIT = 'A waiting action state is not supported by the first cue set; it needs an App presentation change.';
 export function captureLimitsFor(kind){
- const limits=['Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
+ const limits=['First-frame cover startup is intermittent: 0/10 failures in the controlled 959ff51 full-capture set; a prior failure was Preload readiness failed at source frame 10 with an opaque cover.', 'Stepped capture empirically rejects every child iframe, including opaque sandbox scenes; frame events and snapshot are not a guaranteed fence. The Lantern Valley stepped sandbox clock remains an open owner decision.', 'Frame identity and presented video checks apply to this capture and browser environment only.'];
  if(kind==='modern')limits.push(WAITING_ACTION_LIMIT, 'Archives support one transcript source per asset; multiple sources are rejected.', 'frame-overlay and end-spanning-layer are rejected because their nested media lacks readiness markers.', 'Standalone slide-up, fade, fade-up, scale-in, slide-left and type-on animations are rejected because of App registry render errors.');
  return limits;
+}
+export function classifyPreloadError(error,frame){
+ if(error?.name!=='TimeoutError')return error;
+ const wrapped=new Error(`Preload readiness failed at source frame ${frame}`,{cause:error});wrapped.code='ASTRID_PRELOAD_TIMEOUT';return wrapped;
 }
 export const STEPPED_WALL_TIME = Date.UTC(2026,0,1,0,10,0);
 export function installSteppedClock({origin,wall}) {
@@ -282,6 +286,8 @@ if(interactionNames.size){
 const chatVisible=demoUrl.searchParams.get('chat')!=='off';
 const theme=demoUrl.searchParams.get('theme')==='light'?'light':'dark';
 const captureLimits=captureLimitsFor(project.kind);
+const audioPath=join(definitionDir,'capture-audio.json');
+const audioFreeCapture=existsSync(audioPath)?JSON.parse(await readFile(audioPath,'utf8')):undefined;
 const origin=demoUrl.origin;
 await mkdir(join(out,'frames'),{recursive:true});
 const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER || 'chrome',headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
@@ -377,7 +383,8 @@ const host={
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    await page.evaluate(time=>window.__astridSteppedClock.step(time),plan.frame*1000/project.fps);await settle();
    if(chatVisible&&definition.chat){const value=await chat.getByRole('textbox').inputValue();if(value!==plan.draft)throw Error(`Chat composer mismatch at output ${plan.frame}`);}
-   if(plan.pose.pose){try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
+   if(plan.pose.pose){let preloadFailure=null;
+try{await page.waitForFunction(key=>window.__astridImportableDemo.panelReady(key),plan.view.panel,{timeout:5000});}catch(error){throw Error(`Unavailable panel ${plan.view.panel} (${definition.panels[plan.view.panel]}) at output ${plan.frame}`,{cause:error});}}
    if(plan.pose.pose)for(const lane of plan.view.lanes){try{await page.waitForFunction(key=>window.__astridImportableDemo.laneReady(key),lane,{timeout:5000});}catch(error){throw Error(`Unavailable lane ${lane} (${definition.lanes?.[lane]?.kindId}) at output ${plan.frame}`,{cause:error});}}
    await waitPresented(plan);lastFrame=plan.sourceFrame;return;
   }
@@ -439,7 +446,7 @@ try{
  if(project.source.rate>0)await call('playbackRate',project.source.rate);
  async function waitPreload(frame){
   try{await page.waitForFunction(value=>window.__astridImportableDemo.frameReady(value),frame,{timeout:30000});}
-  catch(error){if(project.kind==='modern'){const details=await page.evaluate(value=>window.__astridImportableDemo.readinessDetails?.(value),frame).catch(()=>null);await writeFile(join(out,'preload-failure.json'),JSON.stringify(details,null,2));}throw new Error(`Preload readiness failed at source frame ${frame}`,{cause:error});}
+  catch(error){const classified=classifyPreloadError(error,frame);if(classified.code==='ASTRID_PRELOAD_TIMEOUT'&&project.kind==='modern'){const details=await page.evaluate(value=>window.__astridImportableDemo.readinessDetails?.(value),frame).catch(()=>null);await writeFile(join(out,'preload-failure.json'),JSON.stringify(details,null,2));}throw classified;}
  }
  for(const frame of await call('preloadFrames')){
   await call('seek',frame/project.source.fps);
@@ -473,15 +480,15 @@ try{
    await writeFile(join(out,'smoke-progress.json'),JSON.stringify({demoId,identity,observations},null,2));
   }
   await assertNoUnsupported();await finishGuard();
-  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'smoke-receipt.pending.json':'smoke-receipt.json'),JSON.stringify({demoId,appCommit,packCommit,chatVisible,theme,identity,observations,...(project.kind==='modern'?{frameAudit}:{}),captureLimits},null,2));
+  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'smoke-receipt.pending.json':'smoke-receipt.json'),JSON.stringify({demoId,appCommit,packCommit,chatVisible,theme,identity,observations,...(project.kind==='modern'?{frameAudit}:{}),captureLimits,...(audioFreeCapture?{audioFreeCapture}:{})},null,2));
  }else{
   const receipt=await captureBrowserDemo(project,host,{onFrame:r=>{if(r.frame%24===0)console.log('Captured',r.frame,r.beat);}});
   await assertNoUnsupported();await finishGuard();
-  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'receipt.pending.json':'receipt.json'),JSON.stringify({...receipt,demoId,appCommit,packCommit,chatVisible,theme,captureLimits,captureMode:'stepped'},null,2));
+  await writeFile(join(out,process.env.ASTRID_DEMO_PENDING_RECEIPTS==='1'?'receipt.pending.json':'receipt.json'),JSON.stringify({...receipt,demoId,appCommit,packCommit,chatVisible,theme,captureLimits,captureMode:'stepped',...(audioFreeCapture?{audioFreeCapture}:{})},null,2));
   await writeFile(join(out,'compiled-project.json'),JSON.stringify(project,null,2));
  }
-}catch(error){if(!unsupportedCalls.length && !frameEvents.length && !policyViolations.length)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});await writeFile(join(out,'failure-body.txt'),await page.locator('body').innerText().catch(()=>''));if(frameEvents.length)throw Error(`Demo ${demoId}: unsupported scene with iframe (opaque sandbox srcdoc scenes are not supported by stepped capture)`,{cause:error});if(policyViolations.length)throw Error(`Demo ${demoId}: Content Security Policy violation: ${policyViolations.map(v=>v.directive).join(', ')}`,{cause:error});if(redirects.length)throw Error(`Demo ${demoId}: capture page redirect rejected (${redirects[0].status})`,{cause:error});throw error;}
-finally{await writeFile(join(out,'diagnostics.json'),JSON.stringify({errors,failed,runtimeRequests,externalRequests,unsupportedCalls,frameEvents,policyViolations,redirects},null,2));await browser.close();}
+}catch(error){if(!unsupportedCalls.length && !frameEvents.length && !policyViolations.length)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});await writeFile(join(out,'failure-body.txt'),await page.locator('body').innerText().catch(()=>''));if(frameEvents.length)throw Error(`Demo ${demoId}: unsupported scene with iframe (opaque sandbox srcdoc scenes are not supported by stepped capture)`,{cause:error});if(policyViolations.length)throw Error(`Demo ${demoId}: Content Security Policy violation: ${policyViolations.map(v=>v.directive).join(', ')}`,{cause:error});if(redirects.length)throw Error(`Demo ${demoId}: capture page redirect rejected (${redirects[0].status})`,{cause:error});if(runtimeRequests.length||externalRequests.length||unsupportedCalls.length)throw Error(`Demo ${demoId}: isolation failure during capture`,{cause:error});if(project.kind==='modern'&&error?.code==='ASTRID_PRELOAD_TIMEOUT'&&/^Preload readiness failed at source frame [0-9]+$/.test(String(error?.message)))preloadFailure={stage:'preload',reason:'readiness-timeout',message:error.message};throw error;}
+finally{await writeFile(join(out,'diagnostics.json'),JSON.stringify({errors,failed,runtimeRequests,externalRequests,unsupportedCalls,frameEvents,policyViolations,redirects},null,2));await browser.close();if(preloadFailure)await writeFile(join(out,'capture-failure.json'),JSON.stringify(preloadFailure));}
 
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

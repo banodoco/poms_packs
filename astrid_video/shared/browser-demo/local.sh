@@ -201,6 +201,9 @@ for ((attempt=0; attempt<120; attempt++)); do
 done
 curl --fail --silent --show-error --max-time 2 "$ASTRID_DEMO_URL" >/dev/null
 node --experimental-strip-types "$here/prepare-workspace.mjs" "$app" "http://127.0.0.1:$port/examples/${stage##*/}/workspace-loader.html" "$definition_dir" "$demo" "$timeline_archive" "$archive_start" "$archive_seconds"
+if [[ ${ASTRID_DEMO_STEPPED_CLOCK:-} == 1 && ( $mode == smoke || $mode == full ) ]]; then
+  node --experimental-strip-types "$here/prepare-silent.mjs" "$app" "$definition_dir" "$demo"
+fi
 node --experimental-strip-types --input-type=module - "$here/plan.mjs" "$definition_dir" "$demo" <<'JS'
 import {pathToFileURL} from 'node:url';
 const [plan, directory, demo] = process.argv.slice(2);

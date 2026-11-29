@@ -181,7 +181,7 @@ function checkPresented(expected: readonly {id:string;src:string}[], actual: rea
   }
   return remaining.length === 0;
 }
-function readiness(frame: number) {
+function readiness(frame: number, ignoreCover=false) {
   if (!stepped) {
     const marker = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame="true"]`)).find(item => item.dataset.previewPresentedFrame === String(frame) && item.dataset.previewMediaSrc && new URL(item.dataset.previewMediaSrc, document.baseURI).href === source);
     return {ready:Boolean(marker),marker,observed:null,media:undefined};
@@ -211,7 +211,7 @@ function readiness(frame: number) {
   const visibleFallback=modern&&Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-media-state="error"], ${preview} [data-media-state="pending"], ${preview} [data-astrid-preview-failed-poster="true"]`)).some(visibleElement);
   const cover=document.querySelector<HTMLElement>(`${preview} [data-testid="preview-first-frame-cover"]`);
   const coverReady=!cover||Number(getComputedStyle(cover).opacity)===0;
-  const observedReady=!modern||Boolean(observed&&observed.frame===frame&&observed.generation===observed.deliveredGeneration&&equalClips(observed.clips,desiredClips)&&imagesReady&&coverReady&&!visibleFallback);
+  const observedReady=!modern||Boolean(observed&&observed.frame===frame&&observed.generation===observed.deliveredGeneration&&equalClips(observed.clips,desiredClips)&&imagesReady&&(ignoreCover||coverReady)&&!visibleFallback);
   return {ready:observedReady&&checkPresented(expected,actual,frame,failures),marker:markers.find(marker=>new URL(marker.dataset.previewMediaSrc ?? '',document.baseURI).href === source),observed,media:{videos:actual.map(item=>item.src),images:images.map(image=>new URL(image.currentSrc||image.src,document.baseURI).href)}};
 }
 function decoded(frame: number) { return readiness(frame).marker; }
@@ -287,10 +287,10 @@ const appDemo = {
   frameReady: (frame: number) => readiness(frame).ready,
   readinessDetails: (frame:number) => {
     const result=readiness(frame),select=(items:MediaOccurrence[])=>items.filter(item=>item.start<=frame&&frame<item.end&&item.visible(frame)).map(({id,start,end,src})=>({id,start,end,src}));
-    const nodes=Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame], ${preview} img[data-media-state], ${preview} [data-media-state="error"]`)).map(node=>({tag:node.tagName,src:node.dataset.previewMediaSrc??(node instanceof HTMLImageElement?node.currentSrc||node.src:undefined),presented:node.dataset.previewPresentedFrame,decoded:node.dataset.previewDecodedFrame,state:node.dataset.mediaState,clipId:node.dataset.clipId,visible:visibleElement(node.parentElement??node),ancestors:(()=>{const values=[];for(let p:HTMLElement|null=node.parentElement;p;p=p.parentElement){const style=getComputedStyle(p);values.push({tag:p.tagName,opacity:style.opacity,display:style.display,visibility:style.visibility});}return values;})()}));
+    const nodes=Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame], ${preview} img[data-media-state], ${preview} [data-media-state="error"]`)).map(node=>({tag:node.tagName,src:(()=>{const value=node.dataset.previewMediaSrc??(node instanceof HTMLImageElement?node.currentSrc||node.src:undefined);return value?new URL(value,document.baseURI).href:undefined;})(),presented:node.dataset.previewPresentedFrame,decoded:node.dataset.previewDecodedFrame,state:node.dataset.mediaState,clipId:node.dataset.clipId,visible:visibleElement(node.parentElement??node),ancestors:(()=>{const values=[];for(let p:HTMLElement|null=node.parentElement;p;p=p.parentElement){const style=getComputedStyle(p);values.push({tag:p.tagName,opacity:style.opacity,display:style.display,visibility:style.visibility});}return values;})()}));
     const cover=document.querySelector<HTMLElement>(`${preview} [data-testid="preview-first-frame-cover"]`);
     const covers=Array.from(document.querySelectorAll<HTMLElement>('[data-testid="preview-first-frame-cover"]')).map(element=>({classes:[...element.classList],opacity:getComputedStyle(element).opacity,host:element.parentElement?.getAttribute('data-testid')??null}));
-    return {frame,ready:result.ready,observed:result.observed,expectedVideos:select(videoClips),expectedImages:select(imageClips),nodes,coverOpacity:cover?getComputedStyle(cover).opacity:null,covers};
+    return {frame,ready:result.ready,nonCoverReady:readiness(frame,true).ready,observed:result.observed,expectedVideos:select(videoClips),expectedImages:select(imageClips),activeVideos:videoClips.filter(item=>item.start<=frame&&frame<item.end).map(({id,start,end,src})=>({id,start,end,src})),allVideoSources:videoClips.map(item=>item.src),nodes,coverOpacity:cover?getComputedStyle(cover).opacity:null,covers};
   },
   preloadFrames: () => [...new Set(videoClips.map(clip => clip.start))].sort((a,b)=>a-b),
   checkPresented,

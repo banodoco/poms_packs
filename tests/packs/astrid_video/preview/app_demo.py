@@ -108,6 +108,43 @@ def verify_cache(directory,key,identity):
     return receipt
 
 
+def cover_timeout_eligible(directory):
+    """Retry only the diagnosed pre-capture cover race, never a partial success."""
+    directory=Path(directory);phases=[phase for phase in ('smoke','full') if (directory/phase/'preload-failure.json').is_file()]
+    if len(phases)!=1:return False
+    phase=phases[0];path=directory/phase/'preload-failure.json';failure=directory/phase/'capture-failure.json';diagnostics=directory/phase/'diagnostics.json'
+    if not failure.is_file() or not diagnostics.is_file() or (directory/'smoke/smoke-receipt.json').exists() or (directory/'full/receipt.json').exists() or any(directory.rglob('*.mp4')):return False
+    try:
+        data=json.loads(path.read_text());result=json.loads(failure.read_text());diag=json.loads(diagnostics.read_text());observed=data['observed'];frame=data['frame'];active=data['activeVideos'];covers=data['covers'];nodes=data['nodes']
+        if result!={'stage':'preload','reason':'readiness-timeout','message':f'Preload readiness failed at source frame {frame}'}:return False
+        if any(diag.get(key) for key in ('failed','runtimeRequests','externalRequests','unsupportedCalls','frameEvents','policyViolations','redirects')):return False
+        if any(not (line.startswith('WebSocket connection to ') or line.startswith('[vite] failed to connect to websocket.')) for line in diag.get('errors',[])):return False
+        if data.get('ready') or not data.get('nonCoverReady') or data.get('coverOpacity')!='1' or len(covers)!=1 or covers[0].get('opacity')!='1':return False
+        if observed['frame']!=frame or observed['lastFrameEvent']!=frame or observed['generation']!=observed['deliveredGeneration']:return False
+        if len(active)!=1 or data['allVideoSources'].count(active[0]['src'])!=1:return False
+        markers=[node for node in nodes if node.get('tag')=='SPAN']
+        return len(markers)==1 and markers[0].get('src')==active[0]['src'] and markers[0].get('decoded')=='true' and markers[0].get('presented')==str(frame)
+    except (KeyError,TypeError,ValueError,OSError):return False
+
+
+def run_capture_with_cover_retry(app,work,frozen,demo,cache_root,env):
+    """At most one clean retry for the narrow opaque-cover preload failure."""
+    first=subprocess.run([str(LAUNCHER),str(app),str(work),'full','--demo',demo],env=env)
+    if first.returncode==0:return work,None
+    if not cover_timeout_eligible(work):raise subprocess.CalledProcessError(first.returncode,first.args)
+    phase=next(phase for phase in ('smoke','full') if (work/phase/'preload-failure.json').is_file());details=json.loads((work/phase/'preload-failure.json').read_text());failure=json.loads((work/phase/'capture-failure.json').read_text())
+    reason={'reason':'opaque first-frame cover during preload with matching player and decoded marker','firstAttempt':'failed','phase':phase,'sourceFrame':details['frame'],'error':failure['message']}
+    shutil.rmtree(work);retry=Path(tempfile.mkdtemp(prefix='.capture-retry-',dir=cache_root))
+    try:
+        second=subprocess.run([str(LAUNCHER),str(app),str(retry),'full','--demo',demo],env=env)
+        if second.returncode:raise subprocess.CalledProcessError(second.returncode,second.args)
+        for relative in ('smoke/smoke-receipt.json','full/receipt.json'):
+            path=retry/relative;receipt=json.loads(path.read_text());receipt['captureRetry']=reason;write_receipt(path,receipt)
+        return retry,reason
+    except BaseException:
+        shutil.rmtree(retry)
+        raise
+
 def capture_cached(app,fixtures,demo,cache_root):
     app,fixtures,cache_root=Path(app).resolve(),Path(fixtures).resolve(),Path(cache_root).resolve()
     key,identity,spec=cache_identity(app,fixtures,demo);cache_root.mkdir(parents=True,exist_ok=True)
@@ -125,7 +162,7 @@ def capture_cached(app,fixtures,demo,cache_root):
             app_lock=os.open(app,os.O_RDONLY)
             try:
                 fcntl.flock(app_lock,fcntl.LOCK_EX)
-                subprocess.run([str(LAUNCHER),str(app),str(work),'full','--demo',demo],check=True,env=env)
+                work,_retry=run_capture_with_cover_retry(app,work,frozen,demo,cache_root,env)
             finally:os.close(app_lock)
             full=work/'full';receipt=json.loads((full/'receipt.json').read_text())
             name=spec.get('outputFile',demo+'.mp4')
@@ -140,6 +177,6 @@ def capture_cached(app,fixtures,demo,cache_root):
             work.rename(dest)
             return dest,receipt,False
         except BaseException:
-            shutil.rmtree(work)
+            if work.exists():shutil.rmtree(work)
             raise
         finally:shutil.rmtree(frozen)
