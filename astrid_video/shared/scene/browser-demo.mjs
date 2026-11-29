@@ -80,8 +80,16 @@ export function sampleBrowserPlayback(clock,frame){
  check(integer(frame)&&frame<clock.frames,'Frame outside playback');
  let sourceFrame=0,anchorFrame=0,playing=false;
  const at=to=>{
-  const raw=playing?sourceFrame+elapsedSourceFrames(to,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame):sourceFrame;
-  return {sourceFrame:Math.min(clock.sourceFrames-1,raw),playing:playing&&raw<clock.sourceFrames};
+  if(!playing)return {sourceFrame,playing:false};
+  const predicted=step=>sourceFrame+elapsedSourceFrames(step,clock.fps,clock.sourceFps,1,PLAYER_CLOCK_ORIGIN,anchorFrame);
+  const raw=predicted(to);
+  if(raw<clock.sourceFrames)return {sourceFrame:raw,playing:true};
+  // The Player pauses on overshoot without presenting the out-of-range frame.
+  // Find its last presented output step, which can be before the last source
+  // frame when output and source rates differ.
+  let lo=anchorFrame,hi=to;
+  while(lo+1<hi){const mid=Math.floor((lo+hi)/2);if(predicted(mid)<clock.sourceFrames)lo=mid;else hi=mid;}
+  return {sourceFrame:predicted(lo),playing:false};
  };
  for(const event of clock.events){
   if(event.frame>frame)break;
@@ -110,19 +118,21 @@ export function sampleBrowserTimeline(model,frame,workspaceFps){
  const stateAt=sample=>{
   const seconds=sample/model.fps;let phase=0;
   const clips=model.clips.filter(c=>!model.buildUp||c.initiallyDocked||seconds+1e-9>=c.arrival).map(clip=>{
-   let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label,touched=false;
+   let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label,moved=false,trimmed=false;
    for(let i=0;i<model.compiledRevisions.length;i++){
     const rev=model.compiledRevisions[i],change=rev.changes[clip.id];
     const progress=revisionProgress(seconds,rev);if(progress===null)break;
     phase=Math.max(phase,i+1);
     if(!change)continue;
     const p=ease(progress);
-    if(p>0&&(at!==change.at||duration!==change.duration))touched=true;
+    if(p>0&&at!==change.at)moved=true;
+    if(p>0&&duration!==change.duration)trimmed=true;
     at=mix(at,change.at,p);duration=mix(duration,change.duration,p);
     if(p>=1){asset=change.asset;label=change.label;}
     if(p<1)break;
    }
-   if(touched){const start=grid(at),end=grid(at+duration);check(end>start,'Timeline edit collapses on workspace frame grid');at=start;duration=round4(end-start);}
+   if(trimmed){const start=grid(at),end=grid(at+duration);check(end>start,'Timeline edit collapses on workspace frame grid');at=start;duration=round4(end-start);}
+   else if(moved)at=grid(at);
    return {id:clip.id,track:clip.track,at,duration,asset,label};
   });
   return {clips,phase};

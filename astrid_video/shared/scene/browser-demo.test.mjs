@@ -139,3 +139,18 @@ test('non-frame-aligned reversions never reuse an ID after another state',()=>{
   if(id!==previous){assert.equal(seen.has(id),false,`reused at frame ${frame}`);seen.add(id);previous=id;}
  }
 });
+
+test('playback keeps the last presented frame on a rate-mismatched overshoot',()=>{
+ const clock=compileBrowserPlayback({fps:10,frames:20,sourceFps:20,sourceFrames:8,events:[{at:0,action:'play'},{at:.6,action:'play'}]});
+ assert.deepEqual(Array.from({length:5},(_,i)=>sampleBrowserPlayback(clock,i).sourceFrame),[0,2,4,6,6]);
+ assert.equal(sampleBrowserPlayback(clock,3).playing,true);
+ assert.equal(sampleBrowserPlayback(clock,4).playing,false);
+ assert.deepEqual([sampleBrowserPlayback(clock,6).sourceFrame,sampleBrowserPlayback(clock,6).playing],[6,true]);
+ assert.deepEqual([sampleBrowserPlayback(clock,7).sourceFrame,sampleBrowserPlayback(clock,7).playing],[6,false]);
+});
+
+test('move-only revisions retain the authored off-grid duration',()=>{
+ const model=compileTimeline({timelineDuration:8,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:.02,duration:1.01,label:'A',kind:'label',initiallyDocked:true}],assemblySeconds:1,travelSeconds:.5,revisions:[{at:2,duration:1,clips:[{id:'a',at:2}]}]},'assemble',1280,720,24,120);
+ for(const frame of [49,60,72])assert.equal(sampleBrowserTimeline(model,frame,24).clips[0].duration,1.01);
+ assert.equal(sampleBrowserTimeline(model,72,24).clips[0].at,2);
+});
