@@ -225,3 +225,23 @@ test('overlapping spotlights on different targets fail by cue; matching targets 
  assert.throws(()=>compileBrowserPoses(input,poseRegistry),/cues 1 \(lane.words\) and 2 \(panel\).*overlap/);
  input.accents[1].target='lane.words';assert.equal(sampleBrowserPoses(compileBrowserPoses(input,poseRegistry),26).accents.length,2);
 });
+
+test('build-up re-add preserves original timing for App canonicalization',()=>{
+ for(const source of [{at:.02,hold:1.01},{at:.02,from:.02,to:1.03,speed:1.5}]){
+  const input=structuredClone(modern);input.timeline={buildUp:{}};input.workspace.seed.config.clips[0]={id:'a',track:'v',clipType:'media',asset:'old',...source};
+  const model=compileModernBrowserDemo(input,poseRegistry);
+  const frame=Math.ceil(model.timeline.clips[0].arrival*input.fps);
+  const patch=sampleModernBrowserDemo(model,frame).patch.patch;
+  const add=patch.operations.find(op=>op.op==='clip.add'),update=patch.operations.find(op=>op.op==='clip.update');
+  assert.equal(add.payload.at,source.at);
+  if(source.hold!==undefined)assert.equal(update.payload.hold,source.hold);
+  else{assert.equal(update.payload.from,source.from);assert.equal(update.payload.to,source.to);assert.equal(update.payload.speed,source.speed);}
+ }
+});
+test('build-up rejects dropped recreated fields without restricting initial clips',()=>{
+ const input=structuredClone(modern);input.timeline={buildUp:{}};const clip=input.workspace.seed.config.clips[0];clip.from=.1;clip.to=1.4;
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*hold with trim/);
+ delete clip.from;delete clip.to;clip.keyframes=[{time:0,value:1}];
+ assert.throws(()=>compileModernBrowserDemo(input,poseRegistry),/buildUp clip a.*keyframes/);
+ input.timeline.buildUp.initial=['a'];assert.doesNotThrow(()=>compileModernBrowserDemo(input,poseRegistry));
+});

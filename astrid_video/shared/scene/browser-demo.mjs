@@ -84,8 +84,10 @@ export function compileModernBrowserDemo(project,registry){
  const revisions=project.timeline?.revisions??[];
  const restoreFields=new Set(['id','track','at','clipType','asset','from','to','speed','hold','volume','x','y','width','height','fit','cropTop','cropBottom','cropLeft','cropRight','opacity','text','entrance','exit','continuous','transition','effects','params','pool_id','clip_order','source_uuid','generation','app','label']);
  if(project.timeline?.buildUp)for(const clip of config.clips){
+  if((project.timeline.buildUp.initial??[]).includes(clip.id))continue;
   for(const key of Object.keys(clip))check(restoreFields.has(key),`Timeline buildUp clip ${clip.id}: ${key} cannot be restored by the App patch compiler`);
   check(!(finite(clip.hold)&&finite(clip.speed)&&clip.speed!==1),`Timeline buildUp clip ${clip.id}: hold with speed cannot be restored by the App patch compiler`);
+  check(!(finite(clip.hold)&&(own(clip,'from')||own(clip,'to'))),`Timeline buildUp clip ${clip.id}: hold with trim cannot be restored by the App patch compiler`);
  }
  for(const [index,revision] of revisions.entries())for(const change of revision.clips){
   check(ids.has(change.id),`Timeline revision ${index+1}: unknown clip ${change.id}`);
@@ -309,7 +311,7 @@ export function browserTimelinePatch(model,frame,workspace){
   if(clip.asset!==undefined)check(Object.hasOwn(assets,clip.asset),'Unknown timeline asset '+clip.asset);
   if(!old){
    const {id,track,at,...metadata}=source;
-   operations.push({op:'clip.add',target:id,payload:{track,at:clip.at,...(source.clipType===undefined?{}:{clipType:source.clipType})}});
+   operations.push({op:'clip.add',target:id,payload:{track,at,...(source.clipType===undefined?{}:{clipType:source.clipType})}});
    if(Object.keys(metadata).length)operations.push({op:'clip.update',target:id,payload:metadata});
    continue;
   }
