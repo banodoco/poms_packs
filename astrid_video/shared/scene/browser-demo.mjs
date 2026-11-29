@@ -118,21 +118,22 @@ export function sampleBrowserTimeline(model,frame,workspaceFps){
  const stateAt=sample=>{
   const seconds=sample/model.fps;let phase=0;
   const clips=model.clips.filter(c=>!model.buildUp||c.initiallyDocked||seconds+1e-9>=c.arrival).map(clip=>{
-   let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label,moved=false,trimmed=false;
+   let at=clip.at,duration=clip.duration,asset=clip.asset,label=clip.label;
    for(let i=0;i<model.compiledRevisions.length;i++){
     const rev=model.compiledRevisions[i],change=rev.changes[clip.id];
     const progress=revisionProgress(seconds,rev);if(progress===null)break;
     phase=Math.max(phase,i+1);
     if(!change)continue;
-    const p=ease(progress);
-    if(p>0&&at!==change.at)moved=true;
-    if(p>0&&duration!==change.duration)trimmed=true;
-    at=mix(at,change.at,p);duration=mix(duration,change.duration,p);
+    const authored=rev.clips.find(item=>item.id===clip.id),p=ease(progress);
+    const moved=p>0&&own(authored,'at')&&at!==change.at;
+    const trimmed=p>0&&own(authored,'duration')&&duration!==change.duration;
+    const nextAt=moved?mix(at,change.at,p):at;
+    const nextDuration=trimmed?mix(duration,change.duration,p):duration;
+    if(trimmed){const start=grid(nextAt),end=grid(nextAt+nextDuration);check(end>start,'Timeline edit collapses on workspace frame grid');at=start;duration=round4(end-start);}
+    else if(moved)at=grid(nextAt);
     if(p>=1){asset=change.asset;label=change.label;}
     if(p<1)break;
    }
-   if(trimmed){const start=grid(at),end=grid(at+duration);check(end>start,'Timeline edit collapses on workspace frame grid');at=start;duration=round4(end-start);}
-   else if(moved)at=grid(at);
    return {id:clip.id,track:clip.track,at,duration,asset,label};
   });
   return {clips,phase};

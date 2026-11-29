@@ -154,3 +154,16 @@ test('move-only revisions retain the authored off-grid duration',()=>{
  for(const frame of [49,60,72])assert.equal(sampleBrowserTimeline(model,frame,24).clips[0].duration,1.01);
  assert.equal(sampleBrowserTimeline(model,72,24).clips[0].at,2);
 });
+
+test('alternating trims and moves carry the previous canonical duration',()=>{
+ const model=compileTimeline({timelineDuration:10,tracks:[{id:'v',label:'V'}],clips:[{id:'a',track:'v',at:0,duration:1,label:'A',kind:'label',initiallyDocked:true}],assemblySeconds:.5,travelSeconds:.1,revisions:[{at:1,duration:1,clips:[{id:'a',duration:1.03}]},{at:2.5,duration:1,clips:[{id:'a',at:2.025}]},{at:4,duration:1,clips:[{id:'a',duration:1.51}]},{at:5.5,duration:1,clips:[{id:'a',at:4}]}]},'assemble',1280,720,24,192);
+ const sample=frame=>sampleBrowserTimeline(model,frame,24).clips[0];
+ assert.equal(sample(48).duration,1.0417);
+ assert.equal(sample(72).duration,1.0417);
+ assert.equal(sample(84).duration,1.0417);
+ assert.equal(sample(84).at,2.0417);
+ assert.equal(sample(120).duration,1.5);
+ assert.equal(sample(144).duration,1.5);
+ assert.equal(sample(156).duration,1.5);
+ assert.equal(sample(156).at,4);
+});
