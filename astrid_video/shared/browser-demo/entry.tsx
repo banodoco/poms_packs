@@ -1,3 +1,5 @@
+import {getClipDurationInFrames, secondsToFrames} from '@/tools/video-editor/lib/config-utils.ts';
+import {setPreviewPlaybackPreferences} from '@/tools/video-editor/components/PreviewPanel/previewPlaybackPreferences.ts';
 import {mountAstridDemo, type DemoFocus} from '@/app/demo/index.tsx';
 import {ASTRID_EDITOR_EXTENSIONS} from '@astrid/packs/rendering/editor/catalog';
 import type {DataKindSourceItem} from '@astrid/editor-sdk';
@@ -7,6 +9,7 @@ const definitions = import.meta.glob<{default: DemoDefinition}>('./demos/*/defin
 const effectsModules = import.meta.glob<DemoBrowserEffects>('./demos/*/effects.tsx', {eager: true});
 const options = new URLSearchParams(window.location.search);
 const requestedDemo = options.get('demo');
+const stepped = options.get('stepped') === '1';
 const stagedDefinitions = Object.keys(definitions);
 const definitionPath = requestedDemo === null && stagedDefinitions.length === 1
   ? stagedDefinitions[0]
@@ -87,15 +90,52 @@ function identity(element: Element) {
   return key;
 }
 
-function decoded(frame: number) {
-  const markers = document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame="true"]`);
-  return Array.from(markers).find(marker => {
-    const media = marker.dataset.previewMediaSrc;
-    return marker.dataset.previewPresentedFrame === String(frame)
-      && media
-      && new URL(media, document.baseURI).href === source;
-  });
+// Markers have no clip id, so require a one-for-one URL multiset for all
+// active video clip IDs. This also catches one missing marker among valid ones.
+const videoClips = stepped ? workspace.seed.config.clips.flatMap(clip => {
+  const track = workspace.seed.config.tracks.find(track => track.id === clip.track);
+  if (!clip.asset || clip.enabled === false || clip.active === false || clip.disabled || clip.hidden || clip.deleted || clip.opacity === 0 || track?.opacity === 0) return [];
+  const asset = workspace.seed.registry?.assets[clip.asset];
+  if (!asset?.type?.startsWith('video')) return [];
+  if (!asset.file) throw Error(`Video clip ${clip.id} has no file`);
+  const start = Math.max(0, secondsToFrames(clip.at, demo.source.fps));
+  return [{id:clip.id, start, end:start + getClipDurationInFrames(clip, demo.source.fps), src:new URL(asset.file, document.baseURI).href}];
+}) : [];
+function checkPresented(expected: readonly {id:string;src:string}[], actual: readonly {src:string;frame:string|null;decoded:boolean}[], frame:number, failures:readonly string[]) {
+  if (!expected.length || failures.some(id => expected.some(clip => clip.id === id))) return false;
+  const remaining = [...actual];
+  for (const clip of expected) {
+    const index = remaining.findIndex(marker => marker.src === clip.src && marker.decoded && marker.frame === String(frame));
+    if (index < 0) return false;
+    remaining.splice(index, 1);
+  }
+  return remaining.length === 0;
 }
+function readiness(frame: number) {
+  if (!stepped) {
+    const marker = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame="true"]`)).find(item => item.dataset.previewPresentedFrame === String(frame) && item.dataset.previewMediaSrc && new URL(item.dataset.previewMediaSrc, document.baseURI).href === source);
+    return {ready:Boolean(marker), marker};
+  }
+  const expected = videoClips.filter(clip => clip.start <= frame && frame < clip.end);
+  const markers = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-preview-decoded-frame]`))
+    .filter(marker => {
+      const parent = marker.parentElement;
+      if (!parent) return false;
+      const bounds = parent.getBoundingClientRect();
+      if (bounds.width <= 0 || bounds.height <= 0 || getComputedStyle(parent).visibility !== 'visible') return false;
+      // The marker itself is hidden metadata. Its containing video and every
+      // ancestor, including the track layer, determine effective visibility.
+      for (let node: HTMLElement | null = parent; node; node = node.parentElement) {
+        const style = getComputedStyle(node);
+        if (Number(style.opacity) === 0 || style.display === 'none') return false;
+      }
+      return true;
+    });
+  const actual = markers.map(marker => ({src:new URL(marker.dataset.previewMediaSrc ?? '', document.baseURI).href,frame:marker.dataset.previewPresentedFrame ?? null,decoded:marker.dataset.previewDecodedFrame === 'true'}));
+  const failures = Array.from(document.querySelectorAll<HTMLElement>(`${preview} [data-clip-id][data-media-state="error"]`)).map(node=>node.dataset.clipId ?? '');
+  return {ready:checkPresented(expected,actual,frame,failures), marker:markers.find(marker=>new URL(marker.dataset.previewMediaSrc ?? '',document.baseURI).href === source)};
+}
+function decoded(frame: number) { return readiness(frame).marker; }
 
 const appDemo = {
   demoId: demo.id,
@@ -117,8 +157,16 @@ const appDemo = {
     controller().setView({panel, layout: view.layout, transcript, lanes: transientLanes});
   },
   seek: (seconds: number) => controller().seek(seconds),
+  playbackRate: (rate: number) => setPreviewPlaybackPreferences({rate}),
+  play() {
+    const button = document.querySelector<HTMLButtonElement>('button[aria-label="Play"]');
+    if (!button) throw Error('Native playback control unavailable');
+    button.click();
+  },
   currentTime: () => controller().currentTime(),
-  frameReady: (frame: number) => Boolean(decoded(frame)),
+  frameReady: (frame: number) => readiness(frame).ready,
+  preloadFrames: () => [...new Set(videoClips.map(clip => clip.start))].sort((a,b)=>a-b),
+  checkPresented,
   focus: (value: DemoFocus) => controller().focus(value),
   paint(mode: string, actions: Record<string, number>, frame: number) {
     if (effects?.paint) effects.paint(mode, actions, frame, decoded(frame));
@@ -138,7 +186,7 @@ const appDemo = {
       if (!element) throw Error(`Missing visible native anchor: ${key}`);
       anchors[key] = box(element);
     }
-    const ready = Boolean(decoded(frame));
+    const ready = readiness(frame).ready;
     return {workspace: identity(editor), player: identity(player), ready, sourceFrame: ready ? frame : -1, anchors};
   },
   dispose() {
