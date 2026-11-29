@@ -8,7 +8,7 @@ APP=Path(sys.argv[1]).resolve()
 HERE=Path(__file__).resolve().parent
 with tempfile.TemporaryDirectory(prefix='astrid-loader-test-') as tmp:
  root=Path(tmp);assets=root/'assets';assets.mkdir()
- subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','color=blue:s=320x180:r=24:d=1','-c:v','libx264','-pix_fmt','yuv420p',str(assets/'one.mp4')],check=True)
+ subprocess.run(['ffmpeg','-v','error','-y','-f','lavfi','-i','color=blue:s=320x180:r=24:d=1','-f','lavfi','-i','sine=frequency=440:sample_rate=48000:duration=1','-shortest','-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac',str(assets/'one.mp4')],check=True)
  Image.new('RGB',(320,180),'orange').save(assets/'two.webp','WEBP')
  blobs=[(assets/'one.mp4').read_bytes(),(assets/'two.webp').read_bytes()];hashes=[hashlib.sha256(b).hexdigest() for b in blobs]
  media=[{'sha256':h,'size':len(b),'media_type':mime,'original_name':name} for h,b,mime,name in zip(hashes,blobs,['video/mp4','image/webp'],['one.mp4','two.webp'])]
