@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory(prefix="astrid-video-") as tmp:
     run("python","preview/validate_pack.py")
     run("node","preview/check-source.cjs")
     run("python","tools/source_closure.py")
+    run("node","--experimental-strip-types","--test","astrid_video/shared/scene/browser-demo.test.mjs","astrid_video/shared/activity/conversation.test.mjs")
     run("python","tools/test_mink_assets.py")
     run("python","tools/test_native_integration.py")
     run("python","integration/reference/test_reference.py")
