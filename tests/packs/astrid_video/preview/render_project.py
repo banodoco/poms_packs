@@ -5,6 +5,7 @@ import argparse,json,subprocess as sp,shutil,hashlib,os,tempfile
 from render_scene import plan,render_boundary
 from encode import encode_project,write_receipt
 from app_demo import capture_cached
+from sequence_media import digest as media_digest
 P=Path(__file__).resolve().parent
 
 def run(*a):sp.run([str(x) for x in a],check=True)
@@ -16,7 +17,7 @@ def listing(p,files):p.write_text(''.join(f"file '{x.as_posix()}'\n" for x in fi
 
 def render_project(root,manifest):
  root=root.resolve();m=read(manifest);assets=root/'assets';out=root/'output';out.mkdir(exist_ok=True);resolved=out/'resolved';resolved.mkdir(exist_ok=True)
- w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};capture_tracks={};capture_details={};finished=set();pending=list(by)
+ w,h,fps=(m[x] for x in ('width','height','fps'));by={s['id']:s for s in m['renderOrder']};specs={};anchors={};capture_tracks={};capture_sources={};capture_details={};scene_inputs={};finished=set();pending=list(by)
  assert len(by)==len(m['renderOrder']) and len(set(m['cut']))==len(m['cut'])
  publishers=[s['publishAsset'] for s in m['renderOrder'] if s.get('publishAsset')]
  if len(publishers)!=len(set(publishers)):raise ValueError('Duplicate published asset')
@@ -46,6 +47,11 @@ def render_project(root,manifest):
     track=read(cached/'full/anchors.json')
     if (track.get('width'),track.get('height'),track.get('fps'))!=(w,h,fps) or len(track.get('frames',[]))!=compiled['totalFrames']:raise ValueError('Incomplete or mismatched App demo anchor track')
     track['frameCount']=compiled['totalFrames']
+    source=cached/'full/intermediate.mkv'
+    probe=json.loads(sp.check_output(['ffprobe','-v','error','-count_frames','-select_streams','v:0','-show_entries','stream=codec_name,width,height,r_frame_rate,nb_read_frames','-of','json',str(source)]))['streams']
+    if len(probe)!=1 or probe[0].get('codec_name')!='ffv1' or (probe[0].get('width'),probe[0].get('height'),probe[0].get('r_frame_rate'),int(probe[0].get('nb_read_frames',0)))!=(w,h,f'{fps}/1',n):raise ValueError(f'App demo {id} intermediate is not a matching FFV1 capture')
+    source_info={'path':str(source.resolve()),'sha256':media_digest(source)}
+    if source_info['sha256']!=read(cached/'cache-manifest.json')['artifacts']['intermediate']['sha256']:raise ValueError(f'App demo {id} intermediate differs from the verified cache')
    dest.parent.mkdir(parents=True,exist_ok=True)
    fd,tmpname=tempfile.mkstemp(prefix='.'+dest.stem+'-',suffix='.mp4',dir=dest.parent);os.close(fd);tmp=Path(tmpname)
    try:
@@ -56,7 +62,8 @@ def render_project(root,manifest):
    if row.get('publishAsset'):
     shutil.copyfile(dest,assets/(row['publishAsset']+'.mp4'))
     capture_tracks[row['publishAsset']]=track
-    capture_details[id]={'demo':row['demo'],'asset':row['publishAsset'],'movieSha256':sha(dest),'anchorsSha256':sha(cached/'full/anchors.json'),'appCommit':receipt.get('appCommit'),'packCommit':receipt.get('packCommit'),**({'patchAudit':receipt['patchAudit']} if 'patchAudit' in receipt else {})}
+    capture_sources[row['publishAsset']]=source_info
+    capture_details[id]={'demo':row['demo'],'asset':row['publishAsset'],'movieSha256':sha(dest),'intermediateSha256':source_info['sha256'],'anchorsSha256':sha(cached/'full/anchors.json'),'appCommit':receipt.get('appCommit'),'packCommit':receipt.get('packCommit'),**({'patchAudit':receipt['patchAudit']} if 'patchAudit' in receipt else {})}
    if row.get('publishLastFrame'):run('ffmpeg','-y','-v','error','-i',dest,'-vf',f'select=eq(n\\,{n-1})','-frames:v','1','-threads','1',assets/(row['publishLastFrame']+'.png'))
    print('APP DEMO',id,'reused' if reused else 'captured',flush=True)
    return id
@@ -66,6 +73,7 @@ def render_project(root,manifest):
   if row.get('actorAnchorFrom'):s['params']['actor']['start']=anchors[row['actorAnchorFrom']]
   if engine=='continuous-sequence':
    if 'anchors' in s:raise ValueError('Sequence anchor tracks must come from an App demo capture')
+   if 'mediaSources' in s:raise ValueError('Sequence media sources must come from an App demo capture')
    dependencies=set(row.get('dependsOn',[]));pending_deps=list(dependencies)
    while pending_deps:
     dep=pending_deps.pop()
@@ -74,12 +82,23 @@ def render_project(root,manifest):
    allowed={by[dep].get('publishAsset') for dep in dependencies if by[dep]['engine']=='app-demo'}
    available={p['asset']:capture_tracks[p['asset']] for p in s['params']['panels'] if p.get('asset') in allowed and p.get('asset') in capture_tracks}
    if available:s['anchors']=available
+   requested={panel['asset'] for panel in s['params']['panels'] if panel.get('kind')=='video' and panel.get('asset')}
+   app_assets={by[dep].get('publishAsset') for dep in by if by[dep]['engine']=='app-demo' and by[dep].get('publishAsset')}
+   if (requested & app_assets)-allowed:raise ValueError('App demo video requires a declared capture dependency')
+   if (requested & allowed)-capture_sources.keys():raise ValueError('App demo intermediate is unavailable for a declared dependency')
+   sources={asset:capture_sources[asset] for asset in requested & allowed}
+   if sources:s['mediaSources']=sources
   specs[id]=s;write(path,s);print('RENDER',id,engine,n,flush=True)
   if 'graph' in s:run('python',P/'render_scene.py',path,dest,assets)
   else:
    renderer={'living-composition':'render_composition.py','continuous-sequence':'render_sequence.py','agent-at-work':'render_activity.py','timeline-assembly':'render_timeline.py'}[engine]
    run('python',P/renderer,path,dest,*([assets,w,h,fps] if engine=='continuous-sequence' else [w,h,fps,assets]))
   assert count(dest)==n,(id,count(dest),n)
+  if engine=='continuous-sequence':
+   inputs=read(dest.with_suffix('.media.json'))
+   for asset,info in s.get('mediaSources',{}).items():
+    if asset in inputs and (inputs[asset]['path']!=info['path'] or inputs[asset]['sha256']!=info['sha256'] or inputs[asset]['kind']!='app-demo-intermediate'):raise ValueError(f'Sequence {id} consumed the wrong App demo source: {asset}')
+   scene_inputs[id]=inputs
   if row.get('entry'):
    e=row['entry'];k=e['frames'];src=e['from'];assert 1<k<n
    b=dict(width=w,height=h,fps=fps,frames=k,**{'from':endpoint(src,length(src)-1),'to':endpoint(id,k-1)},objects=e['objects'],enter=e['enter']);write(resolved/(id+'-boundary.json'),b)
@@ -103,9 +122,12 @@ def render_project(root,manifest):
   source=claim['capture'];scene=claim['scene']
   if source not in capture_details or scene not in by or scene not in m['cut'] or source not in by[scene].get('dependsOn',[]) or by[scene]['engine']!='continuous-sequence':raise ValueError('Proof claim needs a dependent capture and cut scene')
   if capture_details[source]['asset'] not in [p.get('asset') for p in specs[scene]['params']['panels']]:raise ValueError('Proof claim capture is not displayed by its scene')
-  claims.append({**claim,'captureDetails':capture_details[source],'sceneSha256':sha(root/by[scene]['output'])})
+  asset=capture_details[source]['asset'];consumed=scene_inputs.get(scene,{}).get(asset)
+  if not consumed or consumed['kind']!='app-demo-intermediate' or consumed['sha256']!=capture_details[source]['intermediateSha256']:raise ValueError('Proof claim capture was not consumed from its verified intermediate')
+  claims.append({**claim,'captureDetails':capture_details[source],'consumedInput':consumed,'sceneSha256':sha(root/by[scene]['output'])})
  final=root/m['final'];audio=root/m['audio'];encode_project(listing(out/'project-concat.txt',[root/by[id]['output'] for id in m['cut']]),audio,final,fps,w,h);assert count(final)==m['frames']
  result=dict(frames=count(final),fps=fps,sha256=sha(final),audioSha256=sha(audio),scenes={id:sha(root/by[id]['output']) for id in by},nativeExport=False,manifestSha256=sha(manifest))
+ if scene_inputs:result['mediaInputs']=scene_inputs
  if claims:result['proofClaims']=claims
  write_receipt(root/'render-receipt.json',result);print('FINAL',final,flush=True)
 if __name__=='__main__':

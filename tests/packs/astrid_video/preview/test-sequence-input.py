@@ -26,6 +26,13 @@ with tempfile.TemporaryDirectory() as temp:
  else: raise AssertionError('forged App anchor track accepted')
 with tempfile.TemporaryDirectory() as temp:
  root=Path(temp)
+ (root/'scene.json').write_text(json.dumps({'duration':1,'params':params,'mediaSources':{'capture':{'path':'forged','sha256':'fake'}}}))
+ (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[{'id':'scene','engine':'continuous-sequence','spec':'scene.json','output':'output/scene.mp4','startFrame':0,'endFrame':24}],'cut':['scene'],'audio':'unused','final':'unused'}))
+ try: render_project(root,root/'manifest.json')
+ except ValueError as error: assert 'media sources must come from an App demo capture' in str(error)
+ else: raise AssertionError('forged media source accepted')
+with tempfile.TemporaryDirectory() as temp:
+ root=Path(temp)
  row={'id':'a','engine':'continuous-sequence','spec':'unused','output':'output/a.mp4','startFrame':0,'endFrame':24,'publishAsset':'capture'}
  other={**row,'id':'b','output':'output/b.mp4'}
  (root/'manifest.json').write_text(json.dumps({'width':1600,'height':900,'fps':24,'frames':24,'renderOrder':[row,other],'cut':['a'],'audio':'unused','final':'unused'}))
