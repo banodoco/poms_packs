@@ -357,6 +357,7 @@ const waitPresented=async plan=>{
  while(Date.now()<deadline){if(await call('frameReady',plan.sourceFrame))return;if(project.kind==='modern'&&plan.patch)await call('flushPreview');await settle();}
  const observed=await page.locator('[data-preview-decoded-frame]').evaluateAll(xs=>xs.map(x=>x.getAttribute('data-preview-presented-frame')));
  const player=project.kind==='modern'?await call('previewObservation'):null;
+ if(project.kind==='modern'){const details=await page.evaluate(value=>window.__astridImportableDemo.readinessDetails?.(value),plan.sourceFrame).catch(()=>null);await writeFile(join(out,'frame-readiness-failure.json'),JSON.stringify(details,null,2));}
  throw Error(`Playback frame mismatch at output ${plan.frame}: expected ${plan.sourceFrame}, presented ${observed.join(', ')}${player?`, player ${player.frame}, delivery ${player.deliveredGeneration}/${player.generation}`:''}`);
 };
 const host={

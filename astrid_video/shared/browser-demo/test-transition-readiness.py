@@ -65,6 +65,14 @@ fDir=fixtures/'fixed-bound';shutil.copytree(demo/'media',fDir/'media');(fDir/'de
 p=subprocess.run([str(here/'local.sh'),str(app),str(root/'fixed-bound'),'smoke','--demo','fixed-bound'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 (root/'fixed-bound.log').write_text(p.stdout);assert p.returncode==0,p.stdout
 fixedFrames=json.loads((root/'fixed-bound/smoke/smoke-receipt.json').read_text())['frameAudit'];assert next(f for f in fixedFrames if f['frame']==9)['sourceFrame']==8,fixedFrames
+# Source-only replacements may have an unavailable local locator; they do not render.
+source=copy.deepcopy(definition);source['id']='source-swap';source['fps']=24;sourceConfig=source['workspace']['seed']['config'];sourceConfig['tracks'].append({'id':'S1','kind':'visual','role':'source','label':'Reference'});sourceConfig['clips'].append({'id':'source','track':'S1','clipType':'media','at':0,'hold':1,'asset':'src'})
+for item in source['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/source-swap/')
+source['workspace']['seed']['registry']['assets'].update({'src':{'file':'./demos/source-swap/missing-original.mp4','type':'video/mp4','duration':1},'replacement':{'file':'./demos/source-swap/missing-replacement.mp4','type':'video/mp4','duration':1}})
+source['timeline']={'revisions':[{'at':.25,'duration':.2,'clips':[{'id':'source','asset':'replacement'}]}]}
+sDir=fixtures/'source-swap';shutil.copytree(demo/'media',sDir/'media');(sDir/'definition.ts').write_text('export default '+json.dumps(source)+';\n')
+p=subprocess.run([str(here/'local.sh'),str(app),str(root/'source-swap'),'smoke','--demo','source-swap'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+(root/'source-swap.log').write_text(p.stdout);assert p.returncode==0,p.stdout
 # Canonical occurrence edits must fail before capture, in both inspect and smoke.
 bad=copy.deepcopy(definition);bad['id']='canonical-edit';bad['workspace']['seed']['config']['clips'][1]['app']={'canonicalTiming':{'occurrenceStartMs':1000,'occurrenceDurationMs':1000}}
 for item in bad['workspace']['seed']['registry']['assets'].values():item['file']=item['file'].replace('/revision/','/canonical-edit/')
@@ -88,6 +96,16 @@ with zipfile.ZipFile(bad,'w',compression=zipfile.ZIP_STORED) as z:
  z.writestr('timeline.json',json.dumps({'schema_version':1,'project_id':'p','timeline_id':'t','parent':{'name':'Timing','config':transition,'registry':brokenRegistry}}));z.writestr('media/'+hashes[0],blobs[0]);z.writestr('media/'+brokenHash,broken)
 p=subprocess.run([str(here/'local.sh'),str(app),str(root/'broken'),'smoke','--timeline',str(bad),'--start','.8','--seconds','.4'],env=env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
 (root/'broken.log').write_text(p.stdout);assert p.returncode and not (root/'broken/smoke/smoke-receipt.json').exists()
+# A paused seek isolates image readiness from advancing playback.
+seekDir=fixtures/'broken-seek';seekDir.mkdir();shutil.copyfile(bad,seekDir/'broken.astrid')
+seek={'id':'broken-seek','title':'Broken image','fps':24,'canvas':{'width':1600,'height':900},'workspace':{'archive':'broken.astrid'},'panels':{'inspector':'host:properties'},'duration':.4,'poses':[{'at':0,'layout':'dock','panel':'inspector','lanes':[]}],'playback':[{'at':0,'action':'seek','to':.875}]}
+(seekDir/'definition.ts').write_text('export default '+json.dumps(seek)+';\n')
+p=subprocess.run([str(here/'local.sh'),str(app),str(root/'broken-seek'),'smoke','--demo','broken-seek'],env=revision_env,text=True,stdout=subprocess.PIPE,stderr=subprocess.STDOUT)
+(root/'broken-seek.log').write_text(p.stdout);assert p.returncode and not (root/'broken-seek/smoke/smoke-receipt.json').exists(),p.stdout
+details=json.loads((root/'broken-seek/smoke/frame-readiness-failure.json').read_text());expected=next(item for item in details['expectedImages'] if item['id']=='c1')
+assert details['frame']==21 and details['observed']['frame']==21 and details['observed']['generation']==details['observed']['deliveredGeneration'] and details['coverOpacity']=='0',details
+assert any(node.get('tag')=='SPAN' and node.get('presented')=='21' and node.get('decoded')=='true' and node.get('visible') for node in details['nodes']),details
+assert any(node.get('tag')=='IMG' and node.get('src')==expected['src'] and node.get('state') in ('pending','error') and node.get('visible') for node in details['nodes']) or any(node.get('state')=='error' and node.get('clipId')=='c1' for node in details['nodes']),details
 for effect in ('frame-overlay','end-spanning-layer'):
  config=copy.deepcopy(base);config['clips'][0]['clipType']=effect
  path=archive(effect,config,[{'packId':'local','kind':'effect','id':effect,'pinned':False,'revision':None}])
