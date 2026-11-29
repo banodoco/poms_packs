@@ -101,6 +101,8 @@ fault="export function actionStatus(pair: ConversationToolCallPair): string {\n 
 if source.count(needle)!=1: raise SystemExit('Could not apply isolated failed-action presentation fault')
 path.write_text(source.replace(needle,fault,1))
 PY
+    git -C "$fault_app" rev-parse HEAD >"$run/fault-app-base.txt"
+    git -C "$fault_app" diff -- src/shared/components/conversation/actionGroupLogs.ts >"$run/fault-app-presentation.patch"
     case_app=$fault_app
     mode=full
   fi
@@ -126,7 +128,7 @@ PY
     cat "$run/invalid-$case.log" >&2
     exit 1
   fi
-  if find "$out" -type f \( -name '*.mp4' -o -name 'receipt.json' -o -name 'smoke-receipt.json' \) -print -quit | grep -q .; then
+  if find "$out" -type f \( -name '*.mp4' -o -name 'receipt.json' -o -name 'smoke-receipt.json' -o -name '*.pending.json' \) -print -quit | grep -q .; then
     echo "Invalid fixture left a published capture artifact: $case" >&2
     exit 1
   fi
