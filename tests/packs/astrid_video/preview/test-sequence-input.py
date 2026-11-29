@@ -61,7 +61,7 @@ with tempfile.TemporaryDirectory() as temp:
 # A graph dispatch never uses sequence media evidence, fresh or stale.
 old_run,old_count,old_encode,old_receipt=runner.run,runner.count,runner.encode_project,runner.write_receipt
 try:
- runner.run=lambda *args:Path(args[3]).write_bytes(b'scene')
+ runner.run=lambda *args,**kw:Path(args[3]).write_bytes(b'scene')
  runner.count=lambda path:24
  runner.encode_project=lambda listing,audio,final,*args:Path(final).write_bytes(b'final')
  runner.write_receipt=lambda path,data:Path(path).write_text(json.dumps(data))
