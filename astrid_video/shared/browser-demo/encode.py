@@ -14,7 +14,7 @@ r=json.loads(receipt_path.read_text())
 assert r['frames']==p['totalFrames'] and len(r['records'])==p['totalFrames']
 assert [x['frame'] for x in r['records']]==list(range(p['totalFrames']))
 modern=p.get('kind')=='modern'
-extension='png' if modern else 'jpg'
+extension='png' if (modern or (out/'frames/00000.png').exists()) else 'jpg'
 assert len(list((out/'frames').glob('*.'+extension)))==p['totalFrames']
 w,h=p['canvas']['width'],p['canvas']['height']
 stepped=r.get('captureMode') == 'stepped'
@@ -23,8 +23,9 @@ max_scale=max(record['camera']['scale'] for record in r['records'])
 fit=min(1,W/(w*max_scale),(H-128)/(h*max_scale))
 movie=out/('.astrid-pending.mp4' if pending else p.get('outputFile',f"{p['id']}.mp4"))
 def artifact(name):
-    return out/('.astrid-pending-'+name if pending and modern else name)
-intermediate=artifact('intermediate.mkv') if modern else None
+    return out/('.astrid-pending-'+name if pending else name)
+sidecars=modern or stepped
+intermediate=artifact('intermediate.mkv') if sidecars else None
 
 def editorial_font(size, serif=False):
     name='DejaVuSerif.ttf' if serif else 'DejaVuSans.ttf'
@@ -73,9 +74,9 @@ def images():
             assert nw<=W and nh<=H-128
             x=(W-nw)//2;y=128+(H-128-nh)//2
             frame.paste(im.resize((nw,nh),Image.Resampling.LANCZOS),(x,y))
-        if modern:
+        if sidecars:
             pose=(p.get('poseScript',{}).get('poses',[]) or [None]*len(p['beats']))[beat.get('index',0)]
-            representative=pose['at'] if pose else beat['start']+beat['frames']//2
+            representative=pose['at'] if pose else beat.get('start',0)+beat.get('frames',p['totalFrames'])//2
             if n==representative:
                 thumb=frame.copy();thumb.thumbnail((400,225),Image.Resampling.LANCZOS);story.append((pose['name'] if pose else beat['id'],n,thumb))
         yield frame
@@ -87,7 +88,7 @@ assert int(stream['nb_read_frames'])==p['totalFrames']
 assert stream['r_frame_rate']==f"{p['fps']}/1"
 assert (stream['width'],stream['height'])==(W,H)
 artifact('ffprobe.json').write_text(json.dumps(probe,indent=2)+'\n')
-if modern:
+if sidecars:
     columns=3; rows=(len(story)+columns-1)//columns
     sheet=Image.new('RGB',(columns*400,max(1,rows)*250),'#101113');draw=ImageDraw.Draw(sheet)
     for index,(name,frame,thumb) in enumerate(story):
@@ -97,9 +98,15 @@ if modern:
     summary={'fps':p['fps'],'frames':p['totalFrames'],'durationSeconds':p['totalFrames']/p['fps'],
              'poses':[{'name':pose['name'],'startFrame':pose['start'],'arrivalFrame':pose['at'],'startSeconds':pose['start']/p['fps'],'arrivalSeconds':pose['at']/p['fps']} for pose in pose_script.get('poses',[])],
              'accents':[{'effect':accent['effect'],'target':accent['target'],'startFrame':accent['start'],'endFrame':accent['end'],'startSeconds':accent['start']/p['fps'],'endSeconds':accent['end']/p['fps']} for accent in pose_script.get('accents',[])],
-             'beats':[{'id':b['id'],'startFrame':b['start'],'endFrame':b['end'],'cueStartFrame':pose_script['poses'][b['index']]['start'] if pose_script.get('poses') else b['start'],'title':b.get('title','')} for b in p['beats']]}
+             'beats':[{'id':b['id'],'startFrame':b.get('start',0),'endFrame':b.get('end',p['totalFrames']),'cueStartFrame':pose_script['poses'][b['index']]['start'] if pose_script.get('poses') else b.get('start',0),'title':b.get('title','')} for b in p['beats']]}
     artifact('timing-summary.json').write_text(json.dumps(summary,indent=2)+'\n')
-    anchors={'width':w,'height':h,'fps':p['fps'],'frames':[{'frame':record['frame'],'anchors':{obj['id']:obj['box'] for obj in record['snapshot']['objects'] if obj['visible']}} for record in r['records']]}
+    def output_anchors(record):
+        objects=record.get('snapshot',{}).get('objects',[])
+        if modern:return {obj['id']:obj['box'] for obj in objects if obj['visible']}
+        scale=record['camera']['scale']*fit;nw,nh=round(w*scale),round(h*scale)
+        x=(W-nw)//2;y=128+(H-128-nh)//2
+        return {obj['id']:{'x':x+obj['box']['x']*nw/w,'y':y+obj['box']['y']*nh/h,'width':obj['box']['width']*nw/w,'height':obj['box']['height']*nh/h} for obj in objects if obj['visible']}
+    anchors={'width':W,'height':H,'fps':p['fps'],'frames':[{'frame':record['frame'],'anchors':output_anchors(record)} for record in r['records']]}
     artifact('anchors.json').write_text(json.dumps(anchors,indent=2)+'\n')
     r['outputs']={'intermediate':'intermediate.mkv','storyboard':'storyboard.png','timing':'timing-summary.json','anchors':'anchors.json'}
     r.setdefault('captureLimits',[]).append('Launcher move into the packaged payload is unverified and deferred pending a configured native verification host.')

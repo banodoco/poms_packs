@@ -416,14 +416,28 @@ const host={
   lastFrame=plan.sourceFrame;
   await settle();
  },
- observe(plan){return call('observe',plan.view.focus,plan.sourceFrame);},
+ async observe(plan){
+  const observed=await call('observe',plan.view.focus,plan.sourceFrame);
+  if(project.kind==='modern')return observed;
+  const extra=await page.evaluate(({frame,keys})=>{
+   const api=window.__astridImportableDemo,anchors={};
+   for(const key of keys){try{Object.assign(anchors,api.observe(key,frame).anchors);}catch(error){if(!String(error).includes('Missing visible native anchor:'))throw error;}}
+   for(const element of document.querySelectorAll('.clip-action[data-clip-id]')){
+    let visible=true;for(let node=element;node;node=node.parentElement){const style=getComputedStyle(node);if(node.hidden||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0){visible=false;break;}}
+    if(!visible)continue;const rect=element.getBoundingClientRect(),scroller=element.closest('.timeline-canvas-edit-area'),limit=scroller?.getBoundingClientRect();
+    const left=Math.max(0,rect.left,limit?.left??0),top=Math.max(0,rect.top,limit?.top??0),right=Math.min(innerWidth,rect.right,limit?.right??innerWidth),bottom=Math.min(innerHeight,rect.bottom,limit?.bottom??innerHeight);
+    if(right>left&&bottom>top)anchors[`clip.${element.dataset.clipId}`]={x:left,y:top,width:right-left,height:bottom-top};
+   }
+   return anchors;
+  },{frame:plan.sourceFrame,keys:['panel','preview',...Object.keys(definition.lanes??{}).map(key=>`lane.${key}`)]});
+  return {...observed,anchors:{...observed.anchors,...extra}};
+ },
  async capture({plan,focus}){
   await call('paint',plan.view.preview,plan.actions,plan.sourceFrame);
   await call('focus',focus);await settle();
   await waitPresented(plan);
   await assertNoUnsupported();
-  const png=project.kind==='modern';
-  await page.screenshot(png?{path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.png'),type:'png'}:{path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.jpg'),type:'jpeg',quality:92});
+  await page.screenshot({path:join(out,'frames',String(plan.frame).padStart(5,'0')+'.png'),type:'png'});
   if(plan.local===Math.floor(plan.beat.frames/2)){await assertNoUnsupported();await page.screenshot({path:join(out,plan.beat.id+'.png')});}
  }
 };
