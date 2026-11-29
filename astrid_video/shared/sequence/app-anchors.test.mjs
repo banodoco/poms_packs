@@ -59,3 +59,9 @@ test('proof camera follows on every frame while the clip moves',()=>{
  const c=compileSequence(source,1600,900,24,96,{capture:longer});
  for(let frame=24;frame<48;frame++)assert.deepEqual(sequenceFrame(c,frame).camera.center,c.appAnchor('app:clip.moving',frame));
 });
+
+test('a cut after follow does not require the vanished anchor on the cut frame',()=>{
+ const changing={...track,frames:track.frames.map((record,i)=>({...record,anchors:i>=12?{}:record.anchors}))};
+ const source={...spec,actor:undefined,camera:[{at:0,mode:'follow',target:'app:clip.moving'},{at:.5,mode:'cut',center:{x:1,y:.5}}]};
+ const c=compile(source,changing);assert.deepEqual(sequenceFrame(c,12).camera.center,{x:1,y:.5});
+});
