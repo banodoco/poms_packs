@@ -19,7 +19,12 @@ def admit_virtual_head_start(facts):
 
 
 def admit_timeline_offset(facts):
-    params = facts.get("parameters", {})
+    params = facts.get("parameters", {}).get("h3_experiments.timeline_offset", {})
     if params.get("forward_seconds", 5) == 0:
         return ZERO_REASON
     return None
+
+
+def run_mask_profile():
+    """An unavailable action must fail, not produce placeholder output."""
+    raise ValueError(MASK_REASON)

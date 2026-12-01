@@ -38,6 +38,37 @@
     {
       "kind": "profile",
       "path": "node-source.json"
+    },
+    {
+      "kind": "implementation",
+      "path": "admit.py"
     }
-  ]
+  ],
+  "actions": {
+    "mask_profile": {
+      "name": "Mask Profile (unavailable beta)",
+      "version": "0.1.0",
+      "description": "Refuses before execution until the pinned two-mask node and managed output binding are admitted. Produces no output in this candidate.",
+      "invocation": {
+        "kind": "python",
+        "path": "admit.py",
+        "function": "run_mask_profile"
+      },
+      "inputs": [],
+      "outputs": [],
+      "metadata": {
+        "adapter_family": "cpu",
+        "resource_keys": [
+          "cpu"
+        ],
+        "project_scope": "optional"
+      },
+      "resources": [
+        {
+          "kind": "implementation",
+          "path": "admit.py"
+        }
+      ]
+    }
+  }
 }
