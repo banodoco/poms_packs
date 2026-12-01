@@ -1,0 +1,43 @@
+{
+  "schema_version": 3,
+  "pack_api": "2.0",
+  "id": "h3_experiments",
+  "name": "H3 Experiments",
+  "version": "0.1.0",
+  "status": "experimental",
+  "visibility": "visible",
+  "domain": "generation",
+  "stability": "experimental",
+  "support": "project",
+  "description": "Independent optional H3 steering provider. No node installation or live-test claim.",
+  "keywords": [
+    "h3",
+    "steering",
+    "comfyui"
+  ],
+  "permissions": [],
+  "dependencies": {
+    "packs": [
+      "h3_av"
+    ]
+  },
+  "agent": {
+    "purpose": "Discover four beta H3 experiment contributions and their explicit admission limits.",
+    "do_not_use_for": "Automatic node installation, GPU verification, or claims of exact reference placement.",
+    "normal_entrypoints": []
+  },
+  "documentation": {
+    "kind": "skill",
+    "path": "docs/SKILL.md"
+  },
+  "resources": [
+    {
+      "kind": "documentation",
+      "path": "docs/templates/steer-generated-timeline.md"
+    },
+    {
+      "kind": "profile",
+      "path": "node-source.json"
+    }
+  ]
+}
