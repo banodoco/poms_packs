@@ -1,3 +1,0 @@
-import {execFileSync} from 'node:child_process';
-export function mediaStreams(path){return JSON.parse(execFileSync('ffprobe',['-v','error','-show_entries','stream=index,codec_type,codec_name,time_base,start_time,duration,nb_frames','-of','json',path],{encoding:'utf8'})).streams??[];}
-export function verifySilent(path,videoCount){const streams=mediaStreams(path);if(streams.some(stream=>stream.codec_type==='audio'))throw Error('Audio stream survived silent preparation');if(streams.filter(stream=>stream.codec_type==='video').length!==videoCount)throw Error('Video streams changed during silent preparation');return streams;}

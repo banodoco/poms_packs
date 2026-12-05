@@ -37,6 +37,16 @@ installs use a local file URI and null `commit` and `digest`; they remain
 visibly unpinned. These fields describe the source/install; they are not a
 runtime source-integrity gate. The installer owns PIN creation and updates.
 
+## Moved packs
+
+Astrid Video (`astrid_video`) now lives in
+[astrid-marketing](https://github.com/banodoco/astrid-marketing/tree/main/resources/video),
+with its tests under `tests/video`. Install it with:
+
+```sh
+astrid packs add git@github.com:banodoco/astrid-marketing.git --pack-id astrid_video --subpath resources/video
+```
+
 ## Personal packs
 
 The `personal` pack is per-user data at `~/Astrid/packs/personal`. It is
