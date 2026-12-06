@@ -1,10 +1,15 @@
 schema_version: 3
+pack_api: "2.2"
 id: astrid_video
 name: Astrid Video
 version: 0.25.0
 status: active
 domain: media
 stability: experimental
+dependencies:
+  python_requirements:
+    - Pillow>=10.1
+    - numpy
 support: project
 visibility: visible
 description: Reusable editorial video elements, living-pixel choreography, agent activity

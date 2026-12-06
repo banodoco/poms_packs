@@ -5,8 +5,12 @@ from PIL import Image, ImageDraw, ImageFont
 
 out=Path(sys.argv[1])
 root=Path(__file__).resolve().parents[3]
-sys.path.insert(0,str(root/'tests/packs/astrid_video/preview'))
-from encode import encode_frames, resolve_font_path, write_receipt
+# The shared preview helper lives beside the pack in the repository (tests/packs/astrid_video/preview).
+# Load it by path so the pack does not appear to import an undeclared package named `encode`.
+import importlib.util
+_spec=importlib.util.spec_from_file_location('astrid_video_preview_encode', root/'tests/packs/astrid_video/preview/encode.py')
+_helper=importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_helper)
+encode_frames, resolve_font_path, write_receipt = _helper.encode_frames, _helper.resolve_font_path, _helper.write_receipt
 p=json.loads((out/'compiled-project.json').read_text())
 pending=os.environ.get('ASTRID_DEMO_PENDING_RECEIPTS') == '1'
 receipt_path=out/('receipt.pending.json' if pending else 'receipt.json')
