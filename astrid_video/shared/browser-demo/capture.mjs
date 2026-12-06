@@ -185,7 +185,7 @@ const chatVisible=demoUrl.searchParams.get('chat')!=='off';
 const theme=demoUrl.searchParams.get('theme')==='light'?'light':'dark';
 const origin=demoUrl.origin;
 await mkdir(join(out,'frames'),{recursive:true});
-const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER || 'chrome',headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+const browser=await chromium.launch({...(process.env.ASTRID_DEMO_EXECUTABLE?{executablePath:process.env.ASTRID_DEMO_EXECUTABLE}:{channel:process.env.ASTRID_DEMO_BROWSER || 'chrome'}),headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const page=await browser.newPage({viewport:project.canvas,deviceScaleFactor:1,reducedMotion:'reduce'});
 const errors=[],failed=[],runtimeRequests=[],externalRequests=[];
 page.on('pageerror',e=>errors.push(String(e)));
@@ -311,7 +311,7 @@ const audioPath=join(definitionDir,'capture-audio.json');
 const audioFreeCapture=existsSync(audioPath)?JSON.parse(await readFile(audioPath,'utf8')):undefined;
 const origin=demoUrl.origin;
 await mkdir(join(out,'frames'),{recursive:true});
-const browser=await chromium.launch({channel:process.env.ASTRID_DEMO_BROWSER || 'chrome',headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+const browser=await chromium.launch({...(process.env.ASTRID_DEMO_EXECUTABLE?{executablePath:process.env.ASTRID_DEMO_EXECUTABLE}:{channel:process.env.ASTRID_DEMO_BROWSER || 'chrome'}),headless:process.env.ASTRID_DEMO_HEADFUL!=='1',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
 const context=await browser.newContext({viewport:project.canvas,deviceScaleFactor:project.deviceScaleFactor});
 const page=await context.newPage();
 // Reject all child browsing contexts: an opaque srcdoc can execute and vanish

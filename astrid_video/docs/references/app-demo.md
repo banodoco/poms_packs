@@ -22,7 +22,7 @@ launcher=astrid_video/shared/browser-demo/local.sh
 "$launcher" "$APP" "$OUT/take-1" full --demo demo
 ```
 
-This fixture produces `$OUT/take-1/full/demo.mp4` at 1600 × 900, 24 fps. Use `serve` and open the printed URL to inspect the mounted workspace and its controls. To run the cues and save a still at the midpoint of each beat, use `smoke`. A full capture runs smoke before recording every frame. Each stepped smoke or full capture needs a fresh empty output directory. `--theme light` and `--hide-chat` control presentation. `ASTRID_DEMO_PORT` selects the local Vite port (default 2222). Google Chrome is the launcher's default browser when the browser override is unset.
+This fixture produces `$OUT/take-1/full/demo.mp4` at 1600 × 900, 24 fps. Use `serve` and open the printed URL to inspect the mounted workspace and its controls. To run the cues and save a still at the midpoint of each beat, use `smoke`. A full capture runs smoke before recording every frame. Each stepped smoke or full capture needs a fresh empty output directory. `--theme light` and `--hide-chat` control presentation. `ASTRID_DEMO_PORT` selects the local Vite port (default 2222). Google Chrome is the launcher's default browser when the browser override is unset. Where the App's Playwright expects a different browser build than the machine has (for example a pre-installed Chromium), set `ASTRID_DEMO_EXECUTABLE` to that browser's executable instead of running `npx playwright install`. Output filenames must be lowercase kebab-case (`opening-shot.mp4`).
 
 ## Choose a workspace
 
