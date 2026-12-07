@@ -9,7 +9,7 @@
   "domain": "generation",
   "stability": "experimental",
   "support": "project",
-  "description": "Independent optional H3 steering provider. No node installation or live-test claim.",
+  "description": "Independent optional H3 steering provider. Four retained U4 classes and four source-pinned, pre-claim-refused U5 classes; no new node installation or live-test claim.",
   "keywords": [
     "h3",
     "steering",
@@ -22,7 +22,7 @@
     ]
   },
   "agent": {
-    "purpose": "Discover four beta H3 experiment contributions and their explicit admission limits.",
+    "purpose": "Discover eight beta H3 experiment contributions and their explicit admission limits.",
     "do_not_use_for": "Automatic node installation, GPU verification, or claims of exact reference placement.",
     "normal_entrypoints": []
   },
@@ -42,6 +42,18 @@
     {
       "kind": "implementation",
       "path": "admit.py"
+    },
+    {
+      "kind": "profile",
+      "path": "node-source-u5.json"
+    },
+    {
+      "kind": "implementation",
+      "path": "admit_u5.py"
+    },
+    {
+      "kind": "documentation",
+      "path": "docs/templates/steer-regional-shot.md"
     }
   ],
   "actions": {
