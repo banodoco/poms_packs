@@ -1,0 +1,27 @@
+{
+  "schema_version": 3,
+  "pack_api": "2.0",
+  "id": "dials",
+  "name": "Dials",
+  "version": "0.1.0",
+  "status": "experimental",
+  "visibility": "visible",
+  "domain": "generation",
+  "stability": "experimental",
+  "support": "project",
+  "description": "Optional beta steering provider for MiniMax H3. This source package records the standalone Dials node pin and its qualification boundary.",
+  "keywords": ["h3", "steering", "dials", "comfyui"],
+  "permissions": [],
+  "dependencies": {"packs": ["h3_av"]},
+  "agent": {
+    "purpose": "Identify Matlow's pinned Dials provider, choose steering intent and understand its admission limits.",
+    "do_not_use_for": "Running Make Dial or Dial Rack before the provider, library, node schema and measured footprints are admitted; editing dial metadata or serving Dials routes on workers.",
+    "normal_entrypoints": []
+  },
+  "documentation": {"kind": "skill", "path": "docs/SKILL.md"},
+  "resources": [
+    {"kind": "profile", "path": "node-source.json"},
+    {"kind": "profile", "path": "source-contract.json"},
+    {"kind": "documentation", "path": "docs/templates/steer-a-shot-with-a-dial.md"}
+  ]
+}
