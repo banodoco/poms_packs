@@ -15,8 +15,21 @@
     "LICENSE": "0ad25db4bd1d86c452db3f9602ccdbe172438f52"
   },
   "declared_classes": {
-    "standalone_original": ["DialsMakeDial", "DialsApplyDial", "DialsLoadDial", "DialsCombineDials", "DialsSaveDial"],
-    "rack_family": ["MAIDialRack", "MAIDialHoldMap", "MAIDialMake", "MAIDialMakeFromPictures", "MAIDialMakeFromVideos", "MAIDialCombine"],
+    "standalone_original": [
+      "DialsMakeDial",
+      "DialsApplyDial",
+      "DialsLoadDial",
+      "DialsCombineDials",
+      "DialsSaveDial"
+    ],
+    "rack_family": [
+      "MAIDialRack",
+      "MAIDialHoldMap",
+      "MAIDialMake",
+      "MAIDialMakeFromPictures",
+      "MAIDialMakeFromVideos",
+      "MAIDialCombine"
+    ],
     "rack_owner_when_mainodes_loadable": "ComfyUI-MAINodes",
     "rack_owner_otherwise": "ComfyUI-Dials",
     "source": "__init__.py:19-41; ownership.py:16-70"
@@ -38,11 +51,33 @@
   "worker_route_policy": "Registered at import; must not be served on workers. Source inspection does not establish worker unreachability.",
   "dial_info": {
     "version": 2,
-    "ends": ["negative", "positive"],
-    "side_strengths": ["neg", "pos"],
-    "strength_fields": ["useful", "overcook"],
-    "evidence_values": ["creator", "one-seed", "multi-seed", "multi-scene"],
-    "kind_values": ["look", "light", "weather", "motion", "camera", "voice", "other"],
+    "ends": [
+      "negative",
+      "positive"
+    ],
+    "side_strengths": [
+      "neg",
+      "pos"
+    ],
+    "strength_fields": [
+      "useful",
+      "overcook"
+    ],
+    "evidence_values": [
+      "creator",
+      "one-seed",
+      "multi-seed",
+      "multi-scene"
+    ],
+    "kind_values": [
+      "look",
+      "light",
+      "weather",
+      "motion",
+      "camera",
+      "voice",
+      "other"
+    ],
     "unknown_strength": null,
     "source": "dials/core.py:360-426"
   },
@@ -52,15 +87,87 @@
     "source": "README.md:299-309"
   },
   "rack_source_surfaces": [
-    {"case": "pre_refiner", "surface": "weights:diffusion_model.condition_proj.bias", "mode": "additive", "source": "dials/core.py:57-59,145-152"},
-    {"case": "constant_post_refiner", "surface": "wrapper:diffusion_model/mai_dial_post", "mode": "chain", "source": "dials/core.py:105-118,142-152"},
-    {"case": "denoising_envelope", "surface": "wrapper:sampler_sample/mai_dial_envelopes", "mode": "chain", "source": "dials/envelopes.py:180-196"},
-    {"case": "denoising_envelope_runtime", "surface": "wrapper:diffusion_model/mai_dial_envelopes", "mode": "chain", "source": "dials/envelopes.py:156-177"},
-    {"case": "block_profile", "surface": "patch_replace:dit/('double_block', i)", "mode": "chain", "source": "dials/blocks.py:30-45,87-117"},
-    {"case": "block_envelope_runtime", "surface": "patch_replace:dit/('double_block', i)", "mode": "chain", "source": "dials/blocks.py:48-77,108-111"},
-    {"case": "clip_time_curve", "surface": "wrapper:sampler_sample/mai_dial_timecurve", "mode": "chain", "source": "dials/timecurve.py:180-211,228-246"},
-    {"case": "clip_time_curve_runtime", "surface": "wrapper:diffusion_model/mai_dial_timecurve", "mode": "chain", "source": "dials/timecurve.py:137-211; dials/envelopes.py:156-177"}
+    {
+      "case": "pre_refiner",
+      "surface": "weights:diffusion_model.condition_proj.bias",
+      "mode": "additive",
+      "source": "dials/core.py:57-59,145-152"
+    },
+    {
+      "case": "constant_post_refiner",
+      "surface": "wrapper:diffusion_model/mai_dial_post",
+      "mode": "chain",
+      "source": "dials/core.py:105-118,142-152"
+    },
+    {
+      "case": "denoising_envelope",
+      "surface": "wrapper:sampler_sample/mai_dial_envelopes",
+      "mode": "chain",
+      "source": "dials/envelopes.py:180-196"
+    },
+    {
+      "case": "denoising_envelope_runtime",
+      "surface": "wrapper:diffusion_model/mai_dial_envelopes",
+      "mode": "chain",
+      "source": "dials/envelopes.py:156-177"
+    },
+    {
+      "case": "block_profile",
+      "surface": "patch_replace:dit/('double_block', i)",
+      "mode": "chain",
+      "source": "dials/blocks.py:30-45,87-117"
+    },
+    {
+      "case": "block_envelope_runtime",
+      "surface": "patch_replace:dit/('double_block', i)",
+      "mode": "chain",
+      "source": "dials/blocks.py:48-77,108-111"
+    },
+    {
+      "case": "clip_time_curve",
+      "surface": "wrapper:sampler_sample/mai_dial_timecurve",
+      "mode": "chain",
+      "source": "dials/timecurve.py:180-211,228-246"
+    },
+    {
+      "case": "clip_time_curve_runtime",
+      "surface": "wrapper:diffusion_model/mai_dial_timecurve",
+      "mode": "chain",
+      "source": "dials/timecurve.py:137-211; dials/envelopes.py:156-177"
+    }
   ],
   "time_curve_calls": "One baseline plus G live distinct nonzero curve groups on early steps, except a sole all-one group uses only the dialled call; after the active steps the baseline alone runs. Measure actual cases, not this source prediction.",
-  "integration_state": "No node schema capture, installed provider receipt, action or measured footprint is asserted by this source package."
+  "integration_state": "Option A2: pack-local loader contract and source; no installed provider receipt, runtime schema capture, actual rack evaluation or measured footprint asserted.",
+  "typed_loader": {
+    "repository": "https://github.com/banodoco/poms_packs.git",
+    "commit": "02b4e01a49f265da765d62a9c9d5459f64387893",
+    "subpath": "dials/comfy_nodes",
+    "entry": "__init__.py",
+    "git_blob": "c156d06cc53c0df3d3cc93c1483dc21baa007eab",
+    "class": "AstridDialsLoadAdmittedDial",
+    "input": {
+      "name": "file",
+      "type": "STRING"
+    },
+    "output": {
+      "name": "dial",
+      "type": "DIAL"
+    },
+    "status": "source_only_unprovisioned",
+    "managed_input": "CS-17 verified extensionless digest-prefixed engine-input member",
+    "library_point": "h3_av.library",
+    "asset_type": "DIAL",
+    "selection_fields": [
+      "contribution",
+      "entry"
+    ],
+    "accepted_tensor_keys": [
+      "diffusion_model.condition_proj.diff_b",
+      "diffusion_model.token_refiner.dials_shift"
+    ],
+    "metadata_family": "MiniMax H3",
+    "required_name": true,
+    "scope": "CPU import and contract only",
+    "provisioning": "No approved selected-node provision path. Maintained host pin validation must refuse selection."
+  }
 }

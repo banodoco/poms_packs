@@ -8,4 +8,4 @@ Intent: adjust one quality of a generated H3 shot without changing its requested
 - Limits: no per-branch steering, no clip-time curve under a loop with its own arrangement, and no combined hold/envelope or hold/time-curve rack. Keep metadata writes and HTTP routes off workers.
 - Dry run: check the real rack provider's source pin, admitted assets, clock and observed footprint, including runtime hooks and early-step model calls. If the receipt is absent or the feature is refused, use a supported native H3 request or report the exact missing prerequisite rather than claiming the dial ran.
 
-This is an intent example, not executable request syntax. The current source-only package does not expose a runnable action or rack; wait for admission before generating.
+This is an intent example, not executable request syntax. The current A2 contract selects `dial_asset` by contribution and entry ID and optionally `curve` by audio occurrence ID. The fixed wired row is a CPU contract witness, not a provisioned runnable rack. Wait for worker source admission before generating.
