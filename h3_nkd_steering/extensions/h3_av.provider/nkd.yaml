@@ -38,7 +38,8 @@
     "gives_up": "No new lever, node installation, exact timing guarantee or automatic H3 graph dependency."
   },
   "templates": [
-    "docs/templates/nkd-availability.md"
+    "docs/templates/nkd-availability.md",
+    "docs/recipes/curve-guided-action.json"
   ],
   "skill_section": "docs/SKILL.md#availability"
 }
