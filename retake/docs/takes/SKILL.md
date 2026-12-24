@@ -54,6 +54,55 @@ For other changed shots, then:
    assembly, trim a continuation's lead-in if the
    preceding line already plays, so it is not heard twice.
 
+### Optional reference strength
+
+Retake declares one public call in its manifest (`agent.calls`): the
+`steerable_motion` entry `h3`, operation `reference.strength`, version 1. It is
+optional and is asked for only when the creator wants one reference to count for
+more or less than the default (`1`, a number from `0` to `1`). Stock generation
+never needs it.
+
+1. **Ask the host first.** Ask `steerable_motion` through its public entry
+   preflight, naming the shot occurrence, the input, its component and the shot
+   plan revision, and read `status`:
+   - `ok`: one compatible provider. Offer its value to the creator.
+   - `choose`: several compatible providers. Never pick one for the creator;
+     list them, ask, and pass the chosen provider with the `selection_revision`
+     you were given.
+   - `none`: no provider is installed. Say that stock generation stays usable
+     and continue without the effect.
+   - `not_applicable`, `incompatible`, `conflict` or `unavailable`: stop that
+     one request, read the answer's `remedies` to the creator and ask what they
+     want. Do not retry with a guessed provider, version or revision.
+2. **Submit the same selection you previewed.** The host rechecks the owner, the
+   entry, the provider and the revision when the request is submitted. If the
+   inventory moved on, the answer is `conflict` ("preview the operation again"):
+   preview again, show the creator any change in the choices and ask again.
+3. **A creator who declines keeps stock generation.** Record that the creator
+   chose no strength in the shot plan note and request the take without it. A
+   decline is never reasked for the same shot unless the creator raises it.
+4. **Never invent or edit the saved effect.** The host saves the selected
+   provider, its digest and the values; Retake only reads them back from the shot
+   plan.
+
+### A saved effect that is no longer available
+
+A shot plan may already carry a saved strength effect whose provider was removed,
+disabled or changed. Recheck it at submit time like any selection. When the
+recheck is `unavailable`, `conflict` or `incompatible`, only the request that
+asks for the effect is blocked: the shot plan, its other inputs and any request
+without the effect stay readable and usable. Keep the saved provider, digest and
+values exactly as they are, and give the creator the remedies the host returned,
+in this order:
+
+1. Restore the pinned provider: enable or reinstall it, then recheck the same selection.
+2. Preview the operation again and pick a compatible provider the host lists.
+3. Generate the take without the effect (stock generation) and say that the saved value was not applied.
+
+Never substitute another provider silently, delete the saved effect to unblock a
+request, or report a take as using a strength it did not apply. Say plainly which
+of the three the creator chose and record it in the shot plan note.
+
 **Silent reaction from a still.** Feed silence in as the audio; do not rely on the prompt. A prompt such as “no speech; quiet room tone only” on a plain still-reference generation still produced sound (peak −7 dB on 02b). Fixed silent audio in a source-backed edit produced digital silence (−91 dB).
 
 1. Make the source with FFmpeg (no Astrid command exists, and none is needed): loop the still at 24 fps for 60 frames, scale to cover and crop to 1024×576, and keep a silent stereo track of the same length.

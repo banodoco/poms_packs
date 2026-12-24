@@ -22,7 +22,16 @@
   "agent": {
     "purpose": "Guide a creator through reworking an existing scene shot by shot, from creative alignment to approved takes and delivery.",
     "do_not_use_for": "Generating picture or audio, rendering the timeline, or writing project documents directly. Bind picture generation to the admitted public generator pack and let Astrid own documents, media, jobs and approval state.",
-    "normal_entrypoints": []
+    "normal_entrypoints": [],
+    "calls": [
+      {
+        "host": "steerable_motion",
+        "entry": "h3",
+        "operation": "reference.strength",
+        "version": 1,
+        "summary": "Reference strength"
+      }
+    ]
   },
   "documentation": {
     "kind": "skill",

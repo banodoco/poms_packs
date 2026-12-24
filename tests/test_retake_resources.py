@@ -136,3 +136,40 @@ def test_documents_record_the_old_skill_destinations() -> None:
     for old in OLD_SKILL_IDS:
         assert f"`{old}`" in joined, old
     assert "h3_av.recast-checklist" in joined
+
+
+# The RT-3a installed inventory (astrid-agent a2682d9ea, tests/fixtures/retake/retake): the
+# thirteen documents and the manifest the Agent installs Retake from, with the sha256 of
+# each file RT-3b1 leaves as RT-1 staged it. A file RT-3b1 changed is listed with no hash.
+INSTALLED_INVENTORY = {
+    "docs/SKILL.md": None,
+    "docs/checklist.md": "8d41b4c7b810a4d27898115aff8082ba846b1249cd2704e73e8a29748cc499b5",
+    "docs/finish/SKILL.md": "240c957a7c2b5767734b5595817f0ccffedfcfcebe9f1e9b50c75c3e3f06c15a",
+    "docs/materials/SKILL.md": "08e104a5dac3bfa3ea7d4e3701e53ca1060eff99878807dcc2b461f0a9eed81f",
+    "docs/previs/SKILL.md": "e44575326aea239d5a72e87caa8b6b9a42e6a16eed04cba6ef7aab32c5fb9806",
+    "docs/previs/playbook.md": "f47bc9e63e55ce675ca4c55452eed53dd62fff237cd2a272bec32348c8e3cb31",
+    "docs/previs/staging.md": "f28252625b7dcd71427ea369cac9389a4459407a1243d6988387bee0f15b39a8",
+    "docs/setup/SKILL.md": "cc3588c31fed648fb4af0e301437433a598c5d749826e80cead8d6f3517242a9",
+    "docs/shots/SKILL.md": None,
+    "docs/shots/shot-types.md": "815271921ac64cba0857293bc6ca2a9277fb19f0d453a5732bd323be038b9689",
+    "docs/story/SKILL.md": "cb03a2f85b0eb540e6e4e00cffd62c8496326ee201e5c2740ffde2d82695b723",
+    "docs/takes/SKILL.md": None,
+    "docs/voice/SKILL.md": "ea85392c379cf462f809069c04058cdabc34de9c46fa2c8ce44a562fa1ca662e",
+    "pack.yaml": None,
+}
+
+
+def test_published_pack_matches_the_installed_inventory_and_ships_no_code() -> None:
+    import hashlib
+
+    published = {path.relative_to(PACK_ROOT).as_posix() for path in PACK_ROOT.rglob("*") if path.is_file()}
+    # The same fourteen files the Agent installs: nothing added, nothing dropped.
+    assert published == set(INSTALLED_INVENTORY)
+    for rel, digest in INSTALLED_INVENTORY.items():
+        if digest is not None:
+            assert hashlib.sha256((PACK_ROOT / rel).read_bytes()).hexdigest() == digest, rel
+    # Retake ships only prose and its manifest. The generator tree reviewed at Steerable-Motion
+    # 1b18a647 carries the code and holds no Retake document, so none moves back into it.
+    assert {Path(rel).suffix for rel in published} <= {".md", ".yaml"}
+    manifest = yaml.safe_load((PACK_ROOT / "pack.yaml").read_text(encoding="utf-8"))
+    assert manifest["permissions"] == [] and "dependencies" not in manifest
