@@ -142,6 +142,8 @@ revision or media; later changes reopen any affected gate.
 | Prepare look plate, sheets, masks and anchors | [Materials](materials/SKILL.md) |
 | Record and approve main words | [Voice](voice/SKILL.md) |
 | Generate, inspect and approve takes | [Takes](takes/SKILL.md) |
+| Check a shot's method before its gate | [Method checks](shots/SKILL.md#method-checks) |
+| Ask for reference strength, or recover a saved effect that is unavailable | [Optional reference strength](takes/SKILL.md#optional-reference-strength); [saved effect](takes/SKILL.md#a-saved-effect-that-is-no-longer-available) |
 | Re-say one line in a close-up, own voice, matching lips | [Re-say a line](takes/SKILL.md#re-say-a-line-in-a-close-up) |
 | Lock picture, finish sound, deliver and close | [Finish](finish/SKILL.md) |
 
@@ -216,3 +218,20 @@ today, moving to `steerable_motion`). Until that pack is installed,
 `astrid generate templates list` has no `h3:` recipes and the SAM Audio
 workflow is unavailable: say so, and stop before promising a take rather than
 inventing a recipe or a result.
+
+### Public use of the generator
+
+Retake calls one public operation of the generator pack and declares it in its
+manifest (`agent.calls`), so the relationship view lists it as a call and never
+as a requirement:
+
+| Host | Entry | Operation | Version | Required |
+| --- | --- | --- | --- | --- |
+| `steerable_motion` | `h3` | `reference.strength` | 1 | No: stock generation works without it |
+
+The declaration grants no permission and installs nothing. Whether the host
+offers the operation for a given shot, and which providers can implement it, are
+the host's answers at preflight; Retake never imports a provider or a private H3
+module. Retake installs and opens with the generator, a strength provider or RAMP
+absent. Only the one request that asks for an unavailable effect is blocked; see
+[Optional reference strength](takes/SKILL.md#optional-reference-strength).

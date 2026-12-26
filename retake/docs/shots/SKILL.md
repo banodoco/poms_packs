@@ -82,4 +82,26 @@ take must cover **every** planned method before `take_ready` or approval; record
 its verified `covers` in the plan. Review the S3 choices with the creator and
 ask for the gate decision.
 
+### Method checks
+
+Retake owns the method choice; the generator owns field mapping, limits and
+continuation ranges. Before approving a shot's methods at gate S3, check each
+one against the shot plan and record the result in the plan, never from memory:
+
+| Check | Applies to | Passes when | If it fails |
+| --- | --- | --- | --- |
+| Nothing else changes | `K` | `K` stands alone and the plan lists no region, voice or picture input | Pick the smallest method that covers the change |
+| Picture stays | `V` | The voice slice (`inputs.voice.media` and `inputs.voice.range`) is recorded and no recipe, mask or generation is planned | Do not request a job; record the slice and its approval |
+| Footage can grow | `LC`, `E` | The plan says the cut can grow and names the real clip and its range | Use `LM`, or ask the creator whether the cut may grow |
+| Frames must stay | `LM` | The plan names the real clip, a mouth mask and a voice slice of the same length as the edit | Make the mask or slice in [materials](../materials/SKILL.md) or [voice](../voice/SKILL.md) first |
+| Region is masked | `R` | A region mask and a reference still of the replacement are in the plan, and the pass follows any `LC`/`LM` pass | Return to [materials](../materials/SKILL.md) |
+| An anchor exists | `M`, chain | Each segment has one approved first-frame anchor that matches its previs frame | Return to [materials](../materials/SKILL.md) or [previs](../previs/SKILL.md) |
+| Recipe is advertised | `LC`, `LM`, `R`, `M`, `E` | `astrid generate templates show h3:NAME` lists the recipe and its holes are filled from the plan | Picture generation is unavailable: say so, keep the shot `planned` and do not promise a take |
+| Every method has coverage | combined methods | One candidate take will cover every planned method | Split the plan or add the missing pass |
+
+Retake checks that a shot's inputs exist and fit its method. It does not check
+model limits, field mapping or the request itself: dry-run the filled recipe and
+let `steerable_motion` refuse what it cannot run, then read its refusal back to
+the creator.
+
 **Checklist:** S3.1–S3.2; gate S3. Then [Look, report, get feedback](../SKILL.md#look-report-get-feedback).
