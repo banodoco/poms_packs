@@ -20,6 +20,44 @@ uses public Astrid APIs, and declares other pack dependencies in
 `dependencies.packs`. Pack-specific development tests live under `tests/packs/<pack-id>/`;
 cross-pack integration tests belong under `tests/integration/`.
 
+## Release 19 Steerable Motion test snapshot
+
+`steerable_motion` recommends four removable companions, `nkd`, `ramp`, `dials`
+and `context_smashing`. The two requested roots are `astrid_motion` and
+`steerable_motion`. Retake remains an independent caller. The older
+`h3_nkd_steering` source stays available for recovery and has no test group pin.
+
+The [source record](evidence/steerable_motion.json) identifies the upstream
+commit, source paths, original and staged digests, node licenses and worker
+pins. Regenerate the five packs together. Make changes in Steerable-Motion
+before updating the pinned revision in the [generator](tools/steerable_motion_snapshot.py).
+
+Use an Agent environment with bundled-source support (Plan 142 PK-10) and
+a full local Steerable-Motion Git repository containing the release commit.
+From the root of this checkout, run
+
+```sh
+export STEERABLE_MOTION_REPO=/path/to/Steerable-Motion
+scratch=$(mktemp -d)
+python tools/steerable_motion_snapshot.py "$STEERABLE_MOTION_REPO" "$scratch/build" \
+  --commit "$(git rev-parse HEAD)" > "$scratch/pack-group.json"
+python -m pytest -q -o addopts= tests/integration/test_steerable_motion_snapshot.py
+```
+
+The generator keeps the unmodified projection under `upstream/`. As in the
+EX-5 stock fixture, the installable `direct/` tree excludes development tests
+and Git ignore rules. Its manifests leave worker code out of the Agent
+environment. Context Smashing declares the PyYAML dependency its adapter
+imports. The Agent generates the matching `flat/` pack directories. The two
+worker sources remain separate under `workers/`, including the scoped Omni
+Reference Blend entry and its notice. No model or worker is provisioned.
+
+The command checks the committed files against the regenerated snapshot and
+emits local test pins. Keep that fragment in scratch. `--github-preview` only
+changes the URL for offline App schema tests. A local Git commit has no
+published URL. A release manifest needs the reviewed distribution commit,
+fresh verification and separate approval.
+
 ## PIN
 
 The installer writes a root-level `PIN` in each installed copy containing one
