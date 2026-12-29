@@ -24,6 +24,24 @@
         "commit": "14cc4824d965f7c900b427b4d2d0241c8e7df58c",
         "license": "MIT"
       },
+      "scoped_entry": {
+        "subpath": "context_smashing/comfy_nodes",
+        "entry": "__init__.py",
+        "registers": [
+          "H3ExperimentsOmniReferenceBlend"
+        ],
+        "vendored": [
+          {
+            "file": "reference_blend.py",
+            "upstream": "conditioning/reference_blend.py"
+          },
+          {
+            "file": "reference_curve.py",
+            "upstream": "conditioning/reference_curve.py"
+          }
+        ],
+        "status": "source_only_unprovisioned"
+      },
       "worker_path": "workers/context_smashing/comfy_nodes",
       "worker_digest": "b8fc3d06bb2ec020bdaf83bb0641aba7d7cdf47a45899f08b24089a19be6f21f",
       "digest": "a90271cd9e3491f7bd9c5af2795fbbf320c3fd95c16499e9c5be0158197129ab"
@@ -41,9 +59,7 @@
         "commit": "a0a8a8f6ebe3f2b78904a6a106501f1bfdcb3a0c",
         "license": "AGPL-3.0"
       },
-      "worker_path": "workers/dials/comfy_nodes",
-      "worker_digest": "af5ec51a49688529345806b1262c2f2684992555229321b5333cf1773e267add",
-      "loader": {
+      "loader_source": {
         "repository": "https://github.com/banodoco/poms_packs.git",
         "commit": "02b4e01a49f265da765d62a9c9d5459f64387893",
         "subpath": "dials/comfy_nodes",
@@ -60,6 +76,8 @@
         },
         "status": "source_only_unprovisioned"
       },
+      "worker_path": "workers/dials/comfy_nodes",
+      "worker_digest": "af5ec51a49688529345806b1262c2f2684992555229321b5333cf1773e267add",
       "digest": "2980c0e39586e2651e267f9f00d6cdeb8aa8c9e54845dc1058216b306d05b8bf"
     },
     "nkd": {

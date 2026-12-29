@@ -52,6 +52,13 @@ imports. The Agent generates the matching `flat/` pack directories. The two
 worker sources remain separate under `workers/`, including the scoped Omni
 Reference Blend entry and its notice. No model or worker is provisioned.
 
+**Both worker entries are unprovisioned.** Context Smashing's `scoped_entry`
+resolves from the separate `workers/` root. Dials keeps its external
+`loader_source` commit and subpath. The copy under `workers/` is checked
+against that loader's Git blob. Neither directory is an installed pack.
+Leave both execution paths disabled until the worker sources and required
+assets have been admitted and the live checks have passed.
+
 The command checks the committed files against the regenerated snapshot and
 emits local test pins. Keep that fragment in scratch. `--github-preview` only
 changes the URL for offline App schema tests. A local Git commit has no

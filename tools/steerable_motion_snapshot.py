@@ -91,11 +91,20 @@ def stage(source: Path, output: Path) -> BundleLayout:
             node = json.loads((src / "node-source.json").read_text(encoding="utf-8"))
             item["node"] = {key: node[key] for key in ("repository", "commit", "license")}
         if name in WORKERS:
+            entry = "loader_source" if name == "dials" else "scoped_entry"
+            worker = node[entry]
+            if (worker["status"] != "source_only_unprovisioned"
+                    or worker["subpath"] != f"{name}/comfy_nodes"
+                    or worker["entry"] != "__init__.py"):
+                raise ValueError(f"Unreviewed worker mapping in {name}")
             separate_worker(pack, output / "workers")
-            item["worker_path"] = f"workers/{name}/comfy_nodes"
+            item[entry] = worker
+            item["worker_path"] = "workers/" + worker["subpath"]
             item["worker_digest"] = pack_digest(output / item["worker_path"])
-        if name == "dials":
-            item["loader"] = node["loader_source"]
+            if name == "dials":
+                loader = output / item["worker_path"] / worker["entry"]
+                if git("hash-object", "--no-filters", str(loader)).strip() != worker["git_blob"]:
+                    raise ValueError("Dials loader differs from its pinned source blob")
     candidate = resolve_bundle(direct)
     digests = write_flat_release_tree(candidate, flat)
     (output / "workers").rename(flat / "workers")

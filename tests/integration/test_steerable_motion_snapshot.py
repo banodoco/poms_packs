@@ -52,7 +52,11 @@ def test_pinned_workers_stay_separate():
         worker = ROOT / row["worker_path"]
         assert pack_digest(worker) == row["worker_digest"]
         assert {file.name for file in worker.glob("*.py")} == files
-    loader = RECORD["packs"]["dials"]["loader"]
+        source = row["loader_source" if name == "dials" else "scoped_entry"]
+        assert source["status"] == "source_only_unprovisioned"
+        assert worker == ROOT / "workers" / source["subpath"]
+        assert (worker / source["entry"]).is_file()
+    loader = RECORD["packs"]["dials"]["loader_source"]
     assert snapshot.git("hash-object", "workers/dials/comfy_nodes/__init__.py").strip() == loader["git_blob"]
     context = ROOT / "context_smashing"
     assert (context / "NOTICE").read_bytes() == (ROOT / "workers/context_smashing/NOTICE").read_bytes()
