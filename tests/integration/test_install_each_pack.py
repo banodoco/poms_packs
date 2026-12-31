@@ -20,6 +20,9 @@ PACK_IDS = (
     "seedance_local", "chiptune", "music", "editorial",
     "iteration", "stream_content", "video_editing", "astrid_motion",
     "fal", "pixel", "typed_timeline", "understanding", "youtube",
+    # The first pack here with a browser panel: its entry compiles through the
+    # toolchain, and its own tests run through astrid-app's runner.
+    "recorder",
 )
 REPO = Path(os.environ.get("ASTRID_POMS_ROOT", Path(__file__).resolve().parents[2])).resolve()
 

@@ -17,8 +17,15 @@ The folder basename and `pack.yaml`'s `id` must match. The Python import
 identity is `astrid.packs.<pack-id>`; packs are not installed as separate
 Python distributions. A pack imports its own modules through that identity,
 uses public Astrid APIs, and declares other pack dependencies in
-`dependencies.packs`. Pack-specific development tests live under `tests/packs/<pack-id>/`;
-cross-pack integration tests belong under `tests/integration/`.
+`dependencies.packs`. Pack-specific development tests live under
+`tests/<pack-id>/` (where `tests/integration/test_install_each_pack.py` looks
+for them); cross-pack integration tests belong under `tests/integration/`.
+
+A pack may also ship a browser panel. Its entry and the manifest beside it live
+in the pack's `ui/` folder, and its JavaScript tests run through astrid-app's
+test runner, which loads `tests/<pack-id>/*.test.{ts,tsx}` from the checkout
+`ASTRID_POMS_CHECKOUT` names — this repository has no JavaScript runner of its
+own. `recorder` is the first pack here with one.
 
 ## PIN
 
