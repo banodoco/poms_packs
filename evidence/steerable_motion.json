@@ -1,0 +1,113 @@
+{
+  "repository": "https://github.com/banodoco/Steerable-Motion",
+  "commit": "8806951a05fa03a98909856762b268ccbbae5ec2",
+  "digest_rule": "pack-tree-v1",
+  "packs": {
+    "steerable_motion": {
+      "source_path": ".",
+      "upstream_digest": "b2a8d88ed1ea792b528f880093b720762564b2db84d3f040183cf0188ad6f2f7",
+      "omitted_development_files": [
+        ".gitignore",
+        "tests"
+      ],
+      "digest": "14bdea93277206148d5ac9c93b1a453e03bc78a3a3e7f123dba966a561fb883d"
+    },
+    "context_smashing": {
+      "source_path": "subpacks/context_smashing",
+      "upstream_digest": "90f1f6caf99c66c67488c3b055a2b3c71fd2865d903a3021cc79f5de48fc66ba",
+      "omitted_development_files": [
+        "conftest.py",
+        "tests"
+      ],
+      "node": {
+        "repository": "https://github.com/Kentskooking/ComfyUI-MiniMaxH3-Experiment.git",
+        "commit": "14cc4824d965f7c900b427b4d2d0241c8e7df58c",
+        "license": "MIT"
+      },
+      "scoped_entry": {
+        "subpath": "context_smashing/comfy_nodes",
+        "entry": "__init__.py",
+        "registers": [
+          "H3ExperimentsOmniReferenceBlend"
+        ],
+        "vendored": [
+          {
+            "file": "reference_blend.py",
+            "upstream": "conditioning/reference_blend.py"
+          },
+          {
+            "file": "reference_curve.py",
+            "upstream": "conditioning/reference_curve.py"
+          }
+        ],
+        "status": "source_only_unprovisioned"
+      },
+      "worker_path": "workers/context_smashing/comfy_nodes",
+      "worker_digest": "b8fc3d06bb2ec020bdaf83bb0641aba7d7cdf47a45899f08b24089a19be6f21f",
+      "digest": "a90271cd9e3491f7bd9c5af2795fbbf320c3fd95c16499e9c5be0158197129ab"
+    },
+    "dials": {
+      "source_path": "subpacks/dials",
+      "upstream_digest": "6bc7c2307224831990e8f0a0ea27866607c237ab045599fc1487d45eedada830",
+      "omitted_development_files": [
+        "conftest.py",
+        "test_dial_loader.py",
+        "test_source_package.py"
+      ],
+      "node": {
+        "repository": "https://github.com/matlowai/ComfyUI-Dials.git",
+        "commit": "a0a8a8f6ebe3f2b78904a6a106501f1bfdcb3a0c",
+        "license": "AGPL-3.0"
+      },
+      "loader_source": {
+        "repository": "https://github.com/banodoco/poms_packs.git",
+        "commit": "02b4e01a49f265da765d62a9c9d5459f64387893",
+        "subpath": "dials/comfy_nodes",
+        "entry": "__init__.py",
+        "git_blob": "c156d06cc53c0df3d3cc93c1483dc21baa007eab",
+        "class": "AstridDialsLoadAdmittedDial",
+        "input": {
+          "name": "file",
+          "type": "STRING"
+        },
+        "output": {
+          "name": "dial",
+          "type": "DIAL"
+        },
+        "status": "source_only_unprovisioned"
+      },
+      "worker_path": "workers/dials/comfy_nodes",
+      "worker_digest": "af5ec51a49688529345806b1262c2f2684992555229321b5333cf1773e267add",
+      "digest": "2980c0e39586e2651e267f9f00d6cdeb8aa8c9e54845dc1058216b306d05b8bf"
+    },
+    "nkd": {
+      "source_path": "subpacks/nkd",
+      "upstream_digest": "8a2ae2945a84e4d0cd110aba1d5d904acd202e830191ab91734dba68385d1ce9",
+      "omitted_development_files": [
+        "conftest.py",
+        "test_media_curve.py",
+        "tests"
+      ],
+      "node": {
+        "repository": "https://github.com/Nekodificador/ComfyUI-NKD-Basic-Tools.git",
+        "commit": "c157722a2b484d80dee6b6d3f166c90d9ec197b8",
+        "license": "GPL-3.0"
+      },
+      "digest": "6815f357720f7a3c3eeb99a189dcdec23f3f8237f28a84c4ef4eb7be21371f3c"
+    },
+    "ramp": {
+      "source_path": "subpacks/ramp",
+      "upstream_digest": "2351422072f47b4e173d218be53fc4651c88a7176d3f823ec1bd4a7fe7bce593",
+      "omitted_development_files": [
+        "conftest.py",
+        "tests"
+      ],
+      "node": {
+        "repository": "https://github.com/WASasquatch/ramp-comfyui.git",
+        "commit": "bdb2ecc7779f5d8cd84736ec48c122331fd02189",
+        "license": "MIT"
+      },
+      "digest": "bce5ff75287a2a5b39a42044c35c52b0a7f6270df9fc045df738a4d97075bd35"
+    }
+  }
+}
