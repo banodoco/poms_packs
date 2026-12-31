@@ -16,6 +16,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createDocumentSchemaChecker } from '@astrid/editor-sdk';
 import {
   CUE_IMPORT_LIMITS,
@@ -33,9 +35,12 @@ import {
 } from '../../recorder/ui/recorder/script';
 
 const SUBJECT: ScriptRef = { kind: 'project', id: 'project-1' };
+// The pack's files are read as paths: this folder sits outside the runner's Vite
+// root, where a `new URL(..., import.meta.url)` would be rewritten to a served URL.
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 function json(name: string): unknown {
-  return JSON.parse(readFileSync(new URL(name, import.meta.url), 'utf8'));
+  return JSON.parse(readFileSync(join(HERE, name), 'utf8'));
 }
 
 /** The example pair, read fresh: a test that changes one is not seen by the next. */

@@ -1,4 +1,7 @@
 schema_version: 3
+# The pack API this pack is written against: it imports nothing from the pack API,
+# so it asks for no more than the version that introduced the schema it uses.
+pack_api: "2.0"
 id: recorder
 name: Astrid Recorder
 version: 1.0.0

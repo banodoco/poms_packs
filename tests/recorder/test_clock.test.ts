@@ -19,6 +19,8 @@
  */
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAX_ERROR_S,
@@ -369,9 +371,10 @@ describe('a short voice take, where the readings are too few and too loose to gi
 });
 
 describe('a real WebM made by ffmpeg', () => {
-  const session = JSON.parse(
-    readFileSync(new URL('./clock/session.json', import.meta.url), 'utf8'),
-  ) as {
+  // The pack's files are read as paths: this folder sits outside the runner's Vite
+  // root, where a `new URL(..., import.meta.url)` would be rewritten to a served URL.
+  const HERE = dirname(fileURLToPath(import.meta.url));
+  const session = JSON.parse(readFileSync(join(HERE, 'clock/session.json'), 'utf8')) as {
     sha256: string;
     startedMs: number;
     startOffsetMs: number;
@@ -381,7 +384,7 @@ describe('a real WebM made by ffmpeg', () => {
   };
 
   it('is the file the findings were taken from', () => {
-    const file = readFileSync(new URL('./clock/session.webm', import.meta.url));
+    const file = readFileSync(join(HERE, 'clock/session.webm'));
 
     expect(createHash('sha256').update(file).digest('hex')).toBe(session.sha256);
   });
